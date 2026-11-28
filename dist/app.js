@@ -29,7 +29,12 @@ const newsSources = [
   ["The Record","https://therecord.media/"],
   ["BleepingComputer","https://www.bleepingcomputer.com/"],
   ["SecurityWeek","https://www.securityweek.com/"],
-  ["Infosecurity Magazine","https://www.infosecurity-magazine.com/"]
+  ["Infosecurity Magazine","https://www.infosecurity-magazine.com/"],
+  ["g1","https://g1.globo.com/tecnologia/"],
+  ["Agência Brasil","https://agenciabrasil.ebc.com.br/"],
+  ["The Guardian","https://www.theguardian.com/technology/data-computer-security"],
+  ["Hong Kong Free Press","https://hongkongfp.com/"],
+  ["France 24","https://www.france24.com/en/"]
 ];
 const referenceSources = [
   ["CERT-EU","https://cert.europa.eu/publications/threat-intelligence/"],
@@ -69,13 +74,14 @@ const parseRecords = rows => rows.map(([id,when,country,type,title,description,s
   id,when,country,type,title,description,status,source,url,origin,attribution,otherSource,otherUrl,
   collection:meta.collection || "editorial",org:meta.org,occurred:meta.occurred,geo:meta.geo,
   ai:meta.ai,evidence:meta.evidence,targets:meta.targets || (country ? [country] : []),
+  review:window.MERIDIANO_REVIEWS[id],
   precise: when.length > 10,
   measured: new Date(when.length > 10 ? when : when + "T12:00:00-03:00")
 }));
 const editorial = parseRecords(window.MERIDIANO_DATA);
 let university = [], censusSnapshot = [], censusLive = [], incidentData = editorial;
 let historicalThrough = "", censusStatus = null;
-const state = {period:"1m", category:"", ai:false, collection:"", query:"", selected:"", showRoutes:true, visible:[], projection:"globe", limit:30, news:[], feedStatuses:[]};
+const state = {period:"1m", category:"", ai:false, crossChecked:false, collection:"", query:"", selected:"", showRoutes:true, visible:[], projection:"globe", limit:30, news:[], feedStatuses:[]};
 const usesAI = item => Boolean(item.ai && item.ai !== "suspeito");
 const countryMatches = (item,code) => item.targets.includes(code);
 const targetLabel = item => item.targets.map(countryName).join(", ") || "Local não determinado";
@@ -85,7 +91,7 @@ const counterFormat = new Intl.NumberFormat("pt-BR");
 function linkKey(value) {
   try {
     const url=new URL(value);
-    for (const key of [...url.searchParams.keys()]) if (key.startsWith("utm_") || key==="trk") url.searchParams.delete(key);
+    for (const key of [...url.searchParams.keys()]) if (/^utm_|^(?:fbclid|gclid|trk)$/i.test(key)) url.searchParams.delete(key);
     return url.hostname.replace(/^www\./,"")+url.pathname.replace(/\/$/,"")+url.search+url.hash;
   } catch { return ""; }
 }
@@ -177,6 +183,7 @@ function findVisible(now) {
     if (!inPeriod(item,from,now) || (state.category && item.type !== state.category)) return false;
     if (state.collection && state.collection!==item.collection) return false;
     if (state.ai && !usesAI(item)) return false;
+    if (state.crossChecked && !item.review) return false;
     if (!q) return true;
     return normalize([item.title,item.description,item.source,item.status,types[item.type][0],targetLabel(item),countryName(item.origin),aiRoles[item.ai]].join(" ")).includes(q);
   });
@@ -207,8 +214,40 @@ function incidentDetail(item) {
     route.append(create("strong","",heading),create("div","",item.attribution));
     box.append(route);
   } else box.append(create("p","","Origem geográfica sem atribuição pública suficiente."));
-  box.append(create("h4","","Fontes do incidente"),publicLink(item.source,item.url));
-  if (item.otherUrl) box.append(publicLink(item.otherSource,item.otherUrl));
+  if (item.review) {
+    const review=create("div","cross-note");
+    review.append(create("strong","","Cruzamento de fontes"),create("p","",item.review.note));
+    box.append(review);
+  }
+  box.append(create("h4","","Fontes do incidente"));
+  const sources=new Map();
+  for (const [label,url] of [...item.review?.sources || [],[item.source,item.url],[item.otherSource,item.otherUrl]]) {
+    const key=linkKey(url);
+    if (key && !sources.has(key)) sources.set(key,[label,url]);
+  }
+  const links=create("ul");
+  for (const [label,url] of sources.values()) {
+    const li=create("li");
+    li.append(publicLink(label,url));
+    links.append(li);
+  }
+  box.append(links);
+  const aliases=item.review?.aliases?.map(alias=>" "+compact(alias)+" ") || [];
+  const headlines=state.news.filter(article => {
+    return aliases.length && !sources.has(linkKey(article.url)) &&
+      Math.abs(new Date(article.when)-item.measured)<=7*dayMs &&
+      aliases.some(alias=>(" "+compact(article.title)+" ").includes(alias));
+  }).slice(0,4);
+  if (headlines.length) {
+    box.append(create("h4","","Manchetes possivelmente relacionadas"),create("p","","A busca automática usa o nome da organização e a data da divulgação."));
+    const related=create("ul");
+    for (const article of headlines) {
+      const li=create("li");
+      li.append(publicLink(article.source+" · "+article.title,article.url));
+      related.append(li);
+    }
+    box.append(related);
+  }
   byId("incident-dialog").showModal();
 }
 function renderTimeline(resetScroll = true) {
@@ -233,6 +272,7 @@ function renderTimeline(resetScroll = true) {
     meta.append(create("span","",types[item.type][0]),date);
     const caption=create("span","event-caption",targetLabel(item)+" · "+item.source+(item.origin ? " · Atribuição" : ""));
     if (item.ai) caption.append(create("span","ai-tag",usesAI(item) ? " · Uso de IA" : " · Indício de IA"));
+    if (item.review) caption.append(create("span","cross-tag"," · Fontes cruzadas"));
     button.append(meta,create("span","event-title",item.title),caption);
     button.addEventListener("click",() => incidentDetail(item));
     timeline.append(button);
@@ -265,7 +305,12 @@ let routeRecords, routeGeometry = [];
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 let spinEnabled = !reducedMotion.matches;
 let spinFrame=0, spinClock=0, spinSuspendedUntil=0;
-const drawSurface = loadEarthTexture(queuePaint);
+const globeGrid = d3.geoGraticule().step([15,15])();
+const dotTile = document.createElement("canvas");
+dotTile.width = dotTile.height = 5;
+const dotContext = dotTile.getContext("2d");
+dotContext.fillStyle = "#9afae64a";
+dotContext.fillRect(2,2,1,1);
 
 function displayPoint(lonLat) {
   if (state.projection === "globe") {
@@ -281,30 +326,39 @@ function pathShape(context, feature, fill, stroke, width = 1) {
   if (stroke) { context.strokeStyle = stroke; context.lineWidth = width; context.stroke(); }
 }
 function paintGlobe(context,sphere) {
-  const center = projection.translate();
+  const [x,y] = projection.translate();
   const radius = projection.scale();
-  const [x,y] = center;
-  const halo = context.createRadialGradient(x,y,radius*.91,x,y,radius*1.14);
-  halo.addColorStop(0,"#3eaac800");
-  halo.addColorStop(.37,"#59b9e271");
-  halo.addColorStop(.65,"#3ba5d32a");
-  halo.addColorStop(1,"#347ea600");
+  const halo = context.createRadialGradient(x,y,radius*.91,x,y,radius*1.135);
+  halo.addColorStop(0,"#37eec900");
+  halo.addColorStop(.4,"#50f5d268");
+  halo.addColorStop(.65,"#32d4ca2e");
+  halo.addColorStop(1,"#2a9d9b00");
   context.fillStyle=halo;
   context.fillRect(x-radius*1.15,y-radius*1.15,radius*2.3,radius*2.3);
 
-  if (!drawSurface(context,center,radius,rotate)) {
-    const ocean=context.createRadialGradient(x-radius*.32,y-radius*.34,0,x,y,radius);
-    ocean.addColorStop(0,"#2e5d73");
-    ocean.addColorStop(.65,"#14374f");
-    ocean.addColorStop(1,"#081a34");
-    pathShape(context,sphere,ocean,null);
-    if (land) pathShape(context,land,"#325d6c","#73a8b18c",.7);
-  } else if (land) {
-    pathShape(context,land,null,"#a7ebea66",.66);
+  const ocean=context.createRadialGradient(x-radius*.33,y-radius*.48,0,x,y,radius);
+  ocean.addColorStop(0,"#174c59");
+  ocean.addColorStop(.58,"#103340");
+  ocean.addColorStop(1,"#081c2c");
+  pathShape(context,sphere,ocean,null);
+  if (land) {
+    const surface=context.createLinearGradient(x-radius*.6,y-radius,x+radius*.65,y+radius);
+    surface.addColorStop(0,"#367976");
+    surface.addColorStop(.58,"#235754");
+    surface.addColorStop(1,"#173d49");
+    context.beginPath();
+    d3.geoPath(projection,context)(land);
+    context.fillStyle=surface;
+    context.fill();
+    const pattern=context.createPattern(dotTile,"repeat");
+    if (pattern) { context.fillStyle=pattern; context.fill(); }
+    context.strokeStyle="#86e8d5a2";
+    context.lineWidth=.75;
+    context.stroke();
   }
-  pathShape(context,d3.geoGraticule().step([30,30])(),null,"#b7def522",.7);
-  if (borders) pathShape(context,borders,null,"#b3ecf550",.68);
-  pathShape(context,sphere,null,"#83d8fa99",1.05);
+  pathShape(context,globeGrid,null,"#77e7db38",.65);
+  if (borders) pathShape(context,borders,null,"#8ef6db66",.65);
+  pathShape(context,sphere,null,"#89f3dcaa",1.15);
 }
 function paintMap() {
   frame = 0;
@@ -562,6 +616,7 @@ function sourceDialog() {
   body.append(create("p","","O histórico usa a data de divulgação registrada pela Universidade de Maryland. O Breach Census traz as notificações mais recentes de seus registros públicos, com forte cobertura dos Estados Unidos. O CiberMeridiano consulta esse feed ao abrir e enquanto o painel está ativo. A edição de novembro da base acadêmica cobre divulgações até outubro."));
   body.append(create("p","","Casos com data sem hora entram em 24h ou 72h quando a data é posterior ao início da janela. As fichas mostram a data da ocorrência quando conhecida. Fontes diferentes podem registrar o mesmo caso com nomes e datas distintos."));
   body.append(create("p","","O filtro de IA inclui uso de IA relatado pela fonte em qualquer etapa. Casos com participação apenas suspeita aparecem na lista geral e indicam a incerteza na ficha."));
+  body.append(create("h4","","Cruzamento de fontes"),create("p","","As fichas marcadas com Fontes cruzadas comparam ao menos duas publicações sobre o mesmo caso e registram o que convergiram em relatar e o que segue em aberto. Uma reportagem pode se apoiar no mesmo comunicado, o que não constitui uma segunda confirmação independente."));
   body.append(create("h4","","Feeds consultados automaticamente"));
   const feeds=create("ul");
   for (const [name,url] of newsSources) {
@@ -582,12 +637,11 @@ function sourceDialog() {
   body.append(create("p","","O mapa da Kaspersky mostra detecções registradas por seus produtos, incluindo malware, tráfego suspeito e ransomware."));
   body.append(publicLink("Abrir mapa mundial da Kaspersky","https://cybermap.kaspersky.com/br"),publicLink("Ver fontes das detecções","https://cybermap.kaspersky.com/en/subsystems"));
   body.append(create("p","","Cartografia Natural Earth, distribuída por World Atlas. Códigos e pontos de referência dos países via mledoze/countries."),publicLink("Dados geográficos e licença","https://github.com/mledoze/countries"));
-  body.append(publicLink("Textura Blue Marble · NASA/Goddard Space Flight Center, Reto Stöckli e Robert Simmon","https://science.nasa.gov/earth/earth-observatory/the-blue-marble-2181/"));
   byId("source-dialog").showModal();
 }
 function renderNews() {
   const box=byId("news-body");
-  box.replaceChildren(create("p","","Manchetes de feeds especializados que passaram por um filtro automático. A geografia e a autoria são revisadas antes de entrarem no mapa."));
+  box.replaceChildren(create("p","","Manchetes de veículos generalistas e especializados, selecionadas automaticamente por termos de cibersegurança. As fichas no mapa passam por revisão editorial ou vêm de bases de incidentes."));
   const now = new Date(), since = cutoff(now,state.period);
   const entries=state.news.filter(item => new Date(item.when) >= since && new Date(item.when) <= now);
   if (!entries.length) box.append(create("p","",state.feedStatuses.some(feed=>feed.available) ? "Nenhuma manchete disponível dos feeds no período selecionado." : "Feeds indisponíveis no momento."));
@@ -718,6 +772,7 @@ function bind() {
   });
   byId("category").addEventListener("change",event=>{state.category=event.target.value;state.limit=30;render();});
   byId("ai-filter").addEventListener("change",event=>{state.ai=event.target.checked;state.limit=30;render();});
+  byId("cross-filter").addEventListener("change",event=>{state.crossChecked=event.target.checked;state.limit=30;render();});
   byId("collection").addEventListener("change",event=>{state.collection=event.target.value;state.limit=30;render();});
   byId("search").addEventListener("input",event=>{state.query=event.target.value;state.limit=30;render();});
   byId("clear-country").addEventListener("click",()=>{state.selected="";state.limit=30;render();});

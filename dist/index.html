@@ -12,7 +12,7 @@
   <script defer src="./vendor/d3-geo.js"></script>
   <script defer src="./vendor/topojson.js"></script>
   <script defer src="./data.js"></script>
-  <script defer src="./earth.js"></script>
+  <script defer src="./cross-checks.js"></script>
   <script defer src="./app.js"></script>
 </head>
 <body>
@@ -32,7 +32,7 @@
   <main class="wrap">
     <section aria-labelledby="page-heading" class="intro">
       <h1 id="page-heading">Radar global de <span>ciberataques</span></h1>
-      <div class="intro-description"><p>Explore divulgações de incidentes, países afetados e o papel da inteligência artificial.</p><a class="button trend-link" href="/tendencias">Tendências desde o ChatGPT</a></div>
+      <div class="intro-description"><p>Explore divulgações de incidentes, países afetados e o papel da inteligência artificial.</p><nav class="section-nav" aria-label="Painéis"><a class="button trend-link" href="/tendencias">Tendências desde o ChatGPT</a><a class="button trend-link" href="/telemetria">Mapa Kaspersky</a></nav></div>
     </section>
     <section class="filters" aria-label="Filtros de incidentes">
       <div class="periods" role="group" aria-label="Período de divulgação">
@@ -54,7 +54,7 @@
       <article><div><span class="stat-icon panel-amber" aria-hidden="true">⇢</span><h2>Rotas atribuídas</h2></div><strong id="stat-routes">…</strong></article>
       <article><div><span class="stat-icon panel-purple" aria-hidden="true">✧</span><h2>Com uso de IA</h2></div><strong id="stat-ai">…</strong></article>
     </section>
-    <div class="coverage"><p id="coverage-status" aria-live="polite">Carregando bases de incidentes…</p><label><span class="sr-only">Base de dados</span><select id="collection"><option value="">Todas as bases</option><option value="editorial">Casos pesquisados</option><option value="umd">Universidade de Maryland</option><option value="census">Breach Census</option></select></label></div>
+    <div class="coverage"><p id="coverage-status" aria-live="polite">Carregando bases de incidentes…</p><div class="coverage-actions"><label class="cross-filter"><input type="checkbox" id="cross-filter"> Somente casos com fontes cruzadas</label><label><span class="sr-only">Base de dados</span><select id="collection"><option value="">Todas as bases</option><option value="editorial">Casos pesquisados</option><option value="umd">Universidade de Maryland</option><option value="census">Breach Census</option></select></label></div></div>
     <p class="ai-origins" id="ai-origins" hidden></p>
     <div class="dashboard">
       <section class="panel map-panel" aria-labelledby="map-heading">
