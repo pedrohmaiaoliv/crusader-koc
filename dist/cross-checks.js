@@ -1,4 +1,63 @@
 window.MERIDIANO_REVIEWS = {
+  "greynoise-gt13":{
+    note:"O total de pelo menos 22 organizações vem da investigação da GreyNoise. A reportagem registra a resposta da Check Point. Países são locais dos ativos afetados. O uso de IA ficou como hipótese, e a ficha conta uma campanha agregada.",
+    aliases:["Check Point Security Management","GT13"],
+    sources:[
+      ["Investigação · GreyNoise","https://www.greynoise.io/blog/check-point-security-management-servers-intrusion-campaign"],
+      ["Reportagem · Expert Insights, com resposta da Check Point","https://expertinsights.com/news/greynoise-check-point-management-servers-gt13"]
+    ]
+  },
+  fortibleed:{
+    note:"CERT do Paquistão, Fortinet e autoridades americanas descrevem comprometimento de credenciais associado à campanha. O aviso da Sophos registra tentativas contra seus produtos e diz que a análise disponível na publicação não encontrou sinais de comprometimento desses dispositivos.",
+    aliases:["FortiBleed"],
+    sources:[
+      ["Alerta · National CERT do Paquistão","https://pkcert.gov.pk/advisory/26/12.pdf"],
+      ["Resposta · Fortinet PSIRT","https://www.fortinet.com/blog/psirt-blogs/analysis-of-reported-credential-compromise-of-fortigate-devices"],
+      ["Atualização · FBI e Serviço Secreto dos EUA","https://www.ic3.gov/CSA/2026/261006.pdf"],
+      ["Análise de telemetria · Sophos","https://www.sophos.com/de-de/security-advisories/fortinet-fortibleed-credential-exposure-and-sophos-vpn-bruteforcing-campaign"]
+    ]
+  },
+  kepco:{
+    note:"A Yonhap publicou a declaração da KEPCO em 22 de novembro. No dia seguinte, a PIPC anunciou a investigação. A imprensa descreve estimativas por sistema, que não demonstram por si sós o total de pessoas distintas afetadas.",
+    aliases:["KEPCO","Korea Electric Power Corporation"],
+    sources:[
+      ["Regulador · PIPC","https://pipc.go.kr/np/cop/bbs/selectBoardArticle.do?bbsId=BS074&mCode=C010010000&nttId=12664"],
+      ["Reportagem · Yonhap","https://www.yna.co.kr/view/AKR20261122042851003"],
+      ["Reportagem · MBC","https://imnews.imbc.com/news/2026/econo/article/6868175_36932.html"]
+    ]
+  },
+  "egl-hk":{
+    note:"O comunicado à HKEX e a reportagem da HK01 apontam para o fornecedor de tecnologia. O aviso fala em acesso indevido e exposição potencial. A quantidade de clientes afetados seguia em investigação.",
+    aliases:["EGL Holdings","EGL Tours"],
+    sources:[
+      ["Comunicado · EGL Holdings na HKEX","https://www1.hkexnews.hk/listedco/listconews/sehk/2026/1116/2026111600844.pdf"],
+      ["Reportagem · HK01","https://www.hk01.com/%E7%A4%BE%E6%9C%83%E6%96%B0%E8%81%9E/60411674/%E6%9D%B1%E7%80%9B%E9%81%8A%E9%81%AD%E5%85%A5%E4%BE%B5-%E7%A7%81%E9%9A%B1%E7%BD%B2%E8%AA%BF%E6%9F%A5-%E9%80%9A%E5%A0%B1%E7%A8%B1%E4%B8%80%E6%9C%AA%E6%8E%88%E6%AC%8A%E4%BA%BA%E5%A3%AB%E8%A8%AA%E4%BE%9B%E6%87%89%E5%95%86%E5%BE%8C%E5%8F%B0%E7%B3%BB%E7%B5%B1"]
+    ]
+  },
+  "beget-ru":{
+    note:"A cronologia da Beget relatou recuperação em etapas. Moscow 24 registrou que o provedor retomou novos registros de domínios em 27 de novembro. Essa data marca uma etapa de recuperação do incidente divulgado no começo do mês.",
+    aliases:["Beget"],
+    sources:[
+      ["Comunicado · Beget","https://beget.com/ru/kb/faq/general"],
+      ["Reportagem · Moscow 24","https://www.m24.ru/amp/news/27112026/969746"]
+    ]
+  },
+  "rosstat-ru":{
+    note:"Fontanka e SecurityLab registraram alteração de páginas e a manifestação do Rosstat sobre os ataques. As duas coberturas citam informações já divulgadas na imprensa local. A reivindicação sobre extração de dados permanece sem verificação independente.",
+    aliases:["Rosstat"],
+    sources:[
+      ["Reportagem · Fontanka","https://www.fontanka.ru/2026/11/01/76738051/"],
+      ["Reportagem · SecurityLab","https://www.securitylab.ru/news/579545.php"]
+    ]
+  },
+  "douzone-kr":{
+    note:"O fornecedor confirmou acesso indevido ao ambiente de desenvolvimento. O Ministério da Ciência e TIC anunciou a abertura de investigação. A extensão da exposição a clientes permaneceu em apuração na divulgação.",
+    aliases:["Douzone Bizon","Douzone"],
+    sources:[
+      ["Comunicado · Douzone Bizon","https://en.douzone.com/media/media_room_read.jsp?id=3514"],
+      ["Investigação · Ministério da Ciência e TIC","https://msit.go.kr/bbs/view.do?bbsSeqNo=94&mId=307&mPid=208&nttSeqNo=3187887&sCode=user"]
+    ]
+  },
   "korea-post": {
     note:"O serviço postal confirmou a exposição. O total de 113.855 clientes se refere a um dia de registros analisados. Korea Herald e Yonhap reportaram que a investigação segue para determinar o alcance. A origem do ataque segue sem atribuição pública suficiente.",
     aliases:["Korea Post"],
@@ -98,6 +157,7 @@ window.MERIDIANO_REVIEWS = {
     note:"A Time cobriu a investigação inicial em outubro. Em novembro, o CERT-FR documentou danos e atribuiu o ataque a uma unidade ligada à Guarda Revolucionária do Irã. A Associated Press cobriu a atribuição pública de autoridades francesas.",
     sources:[
       ["Relatório · CERT-FR e ANSSI","https://cert.cyber.gouv.fr/cti/CERTFR-2026-CTI-009/"],
+      ["Boletim · FortiGuard Labs","https://www.fortinet.com/fortiguard/outbreak-alert"],
       ["Reportagem · Time","https://time.com/article/2026/10/13/france-cyber-attack-cybersecurity-refrigeration-supermarket-food-security/"],
       ["Desdobramento · Associated Press","https://apnews.com/article/6914ecf1a3285291653e103655f9e4a4"]
     ]

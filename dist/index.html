@@ -13,6 +13,8 @@
   <script defer src="./vendor/topojson.js"></script>
   <script defer src="./data.js"></script>
   <script defer src="./cross-checks.js"></script>
+  <script defer src="./osint-data.js"></script>
+  <script defer src="./pizza-data.js"></script>
   <script defer src="./app.js"></script>
 </head>
 <body>
@@ -32,7 +34,7 @@
   <main class="wrap">
     <section aria-labelledby="page-heading" class="intro">
       <h1 id="page-heading">Radar global de <span>ciberataques</span></h1>
-      <div class="intro-description"><p>Acompanhe detecções ao vivo e consulte incidentes divulgados por data, país e uso de IA.</p><nav class="section-nav" aria-label="Painéis"><a class="button trend-link" href="/tendencias">Tendências desde o ChatGPT</a></nav></div>
+      <div class="intro-description"><p>Acompanhe detecções ao vivo e consulte incidentes divulgados por data, país e uso de IA.</p><nav class="section-nav" aria-label="Painéis"><a class="button trend-link" href="/tendencias">Tendências desde o ChatGPT</a><a class="button trend-link" href="/osint">Documentos OSINT</a></nav></div>
     </section>
     <div class="dashboard">
       <section class="panel map-column" aria-labelledby="radar-map-heading">
@@ -90,7 +92,7 @@
           <div class="filters" aria-label="Filtros de incidentes">
             <label class="search-box"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input type="search" id="search" placeholder="Buscar incidente" aria-label="Buscar por incidente, país ou organização"></label>
             <select id="category" aria-label="Tipo de incidente"><option value="">Todos os tipos</option></select>
-            <label><span class="sr-only">Base de dados</span><select id="collection"><option value="">Todas as bases</option><option value="editorial">Casos pesquisados</option><option value="umd">Universidade de Maryland</option><option value="census">Breach Census</option></select></label>
+            <label><span class="sr-only">Base de dados</span><select id="collection"><option value="">Todas as bases</option><option value="editorial">Casos pesquisados</option><option value="osint">Casos de documentos OSINT</option><option value="umd">Universidade de Maryland</option><option value="census">Breach Census</option></select></label>
             <label class="ai-filter"><input type="checkbox" id="ai-filter"> Somente casos com IA</label>
             <label class="cross-filter"><input type="checkbox" id="cross-filter"> Somente casos com fontes cruzadas</label>
           </div>
@@ -108,22 +110,37 @@
       </section>
     </div>
     <section class="panel signals-panel" aria-labelledby="signals-heading">
-      <div><h2 id="signals-heading">Sinais indiretos</h2><p>Compare datas do índice da pizza do Pentágono com divulgações de incidentes.</p></div>
-      <button class="button" id="signals-button" type="button">Comparar datas</button>
+      <div class="panel-header">
+        <div><h2 id="signals-heading">Índice da pizza do Pentágono</h2><p>Observações históricas de movimento em estabelecimentos de Arlington, nos EUA.</p></div>
+        <a class="button" href="https://pentagonpizzaalert.com/" target="_blank" rel="noopener noreferrer">Ver rastreador original ↗</a>
+      </div>
+      <div class="signal-layout">
+        <div class="signal-observation">
+          <label class="signal-field">Observação histórica <select id="signal-date"></select></label>
+          <div id="signal-reading" aria-live="polite"></div>
+          <details class="signal-method">
+            <summary>Como ler este índice</summary>
+            <p>O Google estima visitas com dados agregados. Os rastreadores comparam esse movimento com o habitual e podem usar estimativas históricas quando não há leitura ao vivo. O índice mede movimento presencial, sem dados de pedidos ou entregas.</p>
+            <p>O arquivo do Pentagon Pizza Alert analisou 58.596 leituras em 171 dias e destacou 37 episódios; a maior concentração ocorreu perto do almoço. Feriados, horários de abertura e falta de amostra mudam a leitura.</p>
+            <div class="section-nav"><a href="https://pentagonpizzaalert.com/history" target="_blank" rel="noopener noreferrer">Arquivo de leituras ↗</a><a href="https://pentagonpizzaalert.com/about" target="_blank" rel="noopener noreferrer">Método do índice ↗</a><a href="https://support.google.com/business/answer/6263531?hl=pt-BR" target="_blank" rel="noopener noreferrer">Dados do Google ↗</a></div>
+          </details>
+        </div>
+        <div class="signal-comparison">
+          <h3>Divulgações na mesma janela</h3>
+          <p>A comparação usa datas do calendário. Coincidência de datas não estabelece relação entre os eventos.</p>
+          <div class="signal-filters">
+            <label class="signal-field">Incidentes em <select id="signal-country"><option value="">Todo o mundo</option><option value="US">Estados Unidos</option></select></label>
+            <label class="signal-field">Janela <select id="signal-window"><option value="1">1 dia antes e depois</option><option value="3">3 dias antes e depois</option></select></label>
+          </div>
+          <div id="signal-result" aria-live="polite"></div>
+        </div>
+      </div>
     </section>
     <footer class="footer"><span>Incidentes catalogados a partir de divulgações públicas</span></footer>
   </main>
   <dialog id="map-dialog" aria-labelledby="map-heading"></dialog>
   <dialog id="source-dialog" aria-labelledby="source-title"><div class="dialog-heading"><h2 id="source-title">Fontes e critérios</h2><form method="dialog"><button class="close" aria-label="Fechar">×</button></form></div><div id="source-body" class="dialog-body"></div></dialog>
   <dialog id="news-dialog" aria-labelledby="news-title"><div class="dialog-heading"><h2 id="news-title">Notícias recentes</h2><form method="dialog"><button class="close" aria-label="Fechar">×</button></form></div><div id="news-body" class="dialog-body"></div></dialog>
-  <dialog id="signals-dialog" aria-labelledby="signals-title">
-    <div class="dialog-heading"><h2 id="signals-title">Índice da pizza do Pentágono</h2><form method="dialog"><button class="close" aria-label="Fechar">×</button></form></div>
-    <div class="dialog-body">
-      <p>Os rastreadores usam estimativas de movimento nos restaurantes do entorno, publicadas pelo Google Maps. São observações pontuais. Coincidências de data, por si sós, não indicam relação com ciberataques.</p>
-      <div class="signal-filters"><label>Observação histórica <select id="signal-date"></select></label><label>Incidentes em <select id="signal-country"><option value="">Todo o mundo</option><option value="US">Estados Unidos</option></select></label></div>
-      <div id="signal-result" aria-live="polite"></div>
-    </div>
-  </dialog>
   <dialog id="incident-dialog" aria-labelledby="incident-title"><div class="dialog-heading"><h2 id="incident-title">Incidente</h2><form method="dialog"><button class="close" aria-label="Fechar">×</button></form></div><div id="incident-body" class="dialog-body"></div></dialog>
 </body>
 </html>

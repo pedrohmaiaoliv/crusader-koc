@@ -136,7 +136,7 @@ export default {
       return request.method === "HEAD" ? new Response(null, {headers:response.headers}) : response;
     }
     const pathname=url.pathname.replace(/\/$/,"");
-    const routePages={"":"/index.html","/tendencias":"/tendencias.html","/telemetria":"/telemetria.html"};
+    const routePages={"":"/index.html","/tendencias":"/tendencias.html","/telemetria":"/telemetria.html","/osint":"/osint.html"};
     const page=routePages[pathname] || pathname;
     const asset=ASSETS[page];
     if (!Array.isArray(asset)) return new Response("Página não encontrada",{status:404});
