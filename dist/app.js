@@ -9,12 +9,12 @@ const countries = {
   RO:[25,45.9,"Romênia"], RU:[49,55,"Rússia"], US:[-98,39,"Estados Unidos"],
   DE:[10.45,51.17,"Alemanha"], ZA:[25,-29,"África do Sul"], CA:[-107,56,"Canadá"],
   IN:[79,22,"Índia"], MX:[-102,23.6,"México"], NZ:[172,-42,"Nova Zelândia"], SG:[103.82,1.35,"Singapura"],
-  AT:[14.12,47.6,"Áustria"], MD:[28.6,47.2,"Moldávia"]
+  AT:[14.12,47.6,"Áustria"], MD:[28.6,47.2,"Moldávia"], IL:[34.85,31.05,"Israel"], PK:[69.35,29.9,"Paquistão"]
 };
 const types = {
-  dados:["Exposição de dados","#84c6ff"], ransomware:["Ransomware","#ffab9a"],
-  intrusao:["Intrusão ou interrupção","#6beed8"], terceiros:["Incidente em fornecedor","#c4afff"],
-  espionagem:["Espionagem","#f6b983"], ddos:["DDoS","#f8d584"]
+  dados:["Exposição de dados","#b8d3bd"], ransomware:["Ransomware","#ffc0a6"],
+  intrusao:["Intrusão ou interrupção","#c8f47b"], terceiros:["Incidente em fornecedor","#a4d0ce"],
+  espionagem:["Espionagem","#f2c985"], ddos:["DDoS","#e7dbae"]
 };
 const aiRoles = {
   autonomo:"Agente sem direção humana para a intrusão",
@@ -48,7 +48,8 @@ const referenceSources = [
   ["What Was Hacked","https://whatwashacked.com/data-breaches/2026-11"]
 ];
 const pizzaObservations = window.MERIDIANO_PIZZA;
-const osintIncidentIds = new Set(window.MERIDIANO_OSINT.entries.map(item=>item.incidentId).filter(Boolean));
+const osint = window.MERIDIANO_OSINT;
+const osintIncidentIds = new Set(osint.entries.map(item=>item.incidentId).filter(Boolean));
 const zone = "America/Sao_Paulo";
 const dayMs = 86400000;
 const dayFormat = new Intl.DateTimeFormat("en-CA",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit"});
@@ -73,7 +74,7 @@ const parseRecords = rows => rows.map(([id,when,country,type,title,description,s
 const editorial = parseRecords(window.MERIDIANO_DATA);
 let university = [], censusSnapshot = [], censusLive = [], incidentData = editorial;
 let historicalThrough = "", censusStatus = null;
-const state = {period:"1m", customRange:null, category:"", ai:false, crossChecked:false, collection:"", query:"", selected:"", showRoutes:true, visible:[], projection:"globe", limit:30, news:[], feedStatuses:[]};
+const state = {period:"1m", customRange:null, category:"", ai:false, crossChecked:false, collection:"", query:"", selected:"", showRoutes:true, visible:[], projection:"map", limit:30, news:[], feedStatuses:[]};
 const usesAI = item => Boolean(item.ai && item.ai !== "suspeito");
 const countryMatches = (item,code) => item.targets.includes(code);
 const targetLabel = item => item.targets.map(countryName).join(", ") || "Local não determinado";
@@ -160,11 +161,20 @@ function cutoff(now, period) {
 }
 function getDateRange(now) {
   if (state.customRange) return state.customRange;
+  const lastDay=dayKey(now);
+  if (state.period==="all") {
+    const firstDay=incidentData.reduce((earliest,item)=>{
+      const day=item.when.slice(0,10);
+      return day<earliest ? day : earliest;
+    },lastDay);
+    return {firstDay,lastDay,to:now,all:true};
+  }
   const from = cutoff(now,state.period);
-  return {firstDay:dayKey(from),lastDay:dayKey(now),from,to:now,short:state.period==="24" || state.period==="72"};
+  return {firstDay:dayKey(from),lastDay,from,to:now,short:state.period==="24" || state.period==="72"};
 }
 function inPeriod(item, range) {
   const {firstDay,lastDay,from,to,short} = range;
+  if (range.all) return item.precise ? item.measured<=to : item.when<=lastDay;
   if (item.precise && from) return item.measured >= from && item.measured <= to;
   const day = item.precise ? dayKey(item.measured) : item.when;
   return (short ? day > firstDay : day >= firstDay) && day <= lastDay;
@@ -246,6 +256,22 @@ function incidentDetail(item) {
   }
   byId("incident-dialog").showModal();
 }
+function incidentButton(item) {
+  const button = create("button","event");
+  button.type = "button";
+  button.style.setProperty("--type-color",types[item.type][1]);
+  const meta = create("span","event-meta");
+  const date = create("time","",itemDate(item));
+  date.dateTime = item.when;
+  meta.append(create("span","",types[item.type][0]),date);
+  const location=item.targets.length>3 ? item.targets.length+" países e territórios" : targetLabel(item);
+  const caption=create("span","event-caption",location+" · "+item.source+(item.origin ? " · Atribuição" : ""));
+  if (item.ai) caption.append(create("span","ai-tag",usesAI(item) ? " · Uso de IA" : " · Indício de IA"));
+  if (item.review) caption.append(create("span","cross-tag"," · Fontes cruzadas"));
+  button.append(meta,create("span","event-title",item.title),caption);
+  button.addEventListener("click",() => incidentDetail(item));
+  return button;
+}
 function renderTimeline(resetScroll = true) {
   const timeline = byId("timeline");
   if (resetScroll) timeline.scrollTop = 0;
@@ -257,22 +283,7 @@ function renderTimeline(resetScroll = true) {
     timeline.append(create("p","empty","Nenhum incidente da base corresponde a este recorte. Escolha outro período ou ajuste os filtros."));
     return;
   }
-  for (const item of list.slice(0,state.limit)) {
-    const button = create("button","event");
-    button.type = "button";
-    button.style.setProperty("--type-color",types[item.type][1]);
-    const meta = create("span","event-meta");
-    const date = create("time","",itemDate(item));
-    date.dateTime = item.when;
-    meta.append(create("span","",types[item.type][0]),date);
-    const location=item.targets.length>3 ? item.targets.length+" países e territórios" : targetLabel(item);
-    const caption=create("span","event-caption",location+" · "+item.source+(item.origin ? " · Atribuição" : ""));
-    if (item.ai) caption.append(create("span","ai-tag",usesAI(item) ? " · Uso de IA" : " · Indício de IA"));
-    if (item.review) caption.append(create("span","cross-tag"," · Fontes cruzadas"));
-    button.append(meta,create("span","event-title",item.title),caption);
-    button.addEventListener("click",() => incidentDetail(item));
-    timeline.append(button);
-  }
+  for (const item of list.slice(0,state.limit)) timeline.append(incidentButton(item));
   if (list.length > state.limit) {
     const more = create("button","more","Mostrar mais incidentes");
     more.type = "button";
@@ -286,6 +297,7 @@ const canvas = byId("map");
 const markerLayer = byId("markers");
 const tooltip = byId("map-tooltip");
 const mapDialog = byId("map-dialog");
+const mapDataDialog = byId("map-data-dialog");
 const mapPanel = stage.closest(".map-panel");
 const mapSlot = document.createComment("map panel");
 mapPanel.before(mapSlot);
@@ -293,7 +305,8 @@ const routeCanvas = document.createElement("canvas");
 routeCanvas.className = "route-canvas";
 routeCanvas.setAttribute("aria-hidden","true");
 canvas.after(routeCanvas);
-let land, borders, projection, mapSize = [0,0], mapScale = 1, drag, points = new Map();
+const points = new Map();
+let land, borders, projection, mapSize = [0,0], mapScale = 1, drag;
 const initialRotation = [29,-16];
 let pan = [0,0], rotate = [...initialRotation], frame = 0, routeFrame = 0;
 let tooltipMarker, tooltipTimer;
@@ -305,7 +318,7 @@ const globeGrid = d3.geoGraticule().step([15,15])();
 const dotTile = document.createElement("canvas");
 dotTile.width = dotTile.height = 5;
 const dotContext = dotTile.getContext("2d");
-dotContext.fillStyle = "#9afae64a";
+dotContext.fillStyle = "#d7f6933b";
 dotContext.fillRect(2,2,1,1);
 
 function displayPoint(lonLat) {
@@ -325,36 +338,36 @@ function paintGlobe(context,sphere) {
   const [x,y] = projection.translate();
   const radius = projection.scale();
   const halo = context.createRadialGradient(x,y,radius*.91,x,y,radius*1.135);
-  halo.addColorStop(0,"#37eec900");
-  halo.addColorStop(.4,"#50f5d268");
-  halo.addColorStop(.65,"#32d4ca2e");
-  halo.addColorStop(1,"#2a9d9b00");
+  halo.addColorStop(0,"#9bea4700");
+  halo.addColorStop(.4,"#b6ef5459");
+  halo.addColorStop(.65,"#638c252b");
+  halo.addColorStop(1,"#638c2500");
   context.fillStyle=halo;
   context.fillRect(x-radius*1.15,y-radius*1.15,radius*2.3,radius*2.3);
 
   const ocean=context.createRadialGradient(x-radius*.33,y-radius*.48,0,x,y,radius);
-  ocean.addColorStop(0,"#174c59");
-  ocean.addColorStop(.58,"#103340");
-  ocean.addColorStop(1,"#081c2c");
+  ocean.addColorStop(0,"#293527");
+  ocean.addColorStop(.58,"#171f16");
+  ocean.addColorStop(1,"#0b110b");
   pathShape(context,sphere,ocean,null);
   if (land) {
     const surface=context.createLinearGradient(x-radius*.6,y-radius,x+radius*.65,y+radius);
-    surface.addColorStop(0,"#367976");
-    surface.addColorStop(.58,"#235754");
-    surface.addColorStop(1,"#173d49");
+    surface.addColorStop(0,"#587046");
+    surface.addColorStop(.58,"#35482c");
+    surface.addColorStop(1,"#202d1a");
     context.beginPath();
     d3.geoPath(projection,context)(land);
     context.fillStyle=surface;
     context.fill();
     const pattern=context.createPattern(dotTile,"repeat");
     if (pattern) { context.fillStyle=pattern; context.fill(); }
-    context.strokeStyle="#86e8d5a2";
+    context.strokeStyle="#c4ec8fa2";
     context.lineWidth=.75;
     context.stroke();
   }
-  pathShape(context,globeGrid,null,"#77e7db38",.65);
-  if (borders) pathShape(context,borders,null,"#8ef6db66",.65);
-  pathShape(context,sphere,null,"#89f3dcaa",1.15);
+  pathShape(context,globeGrid,null,"#abc58653",.65);
+  if (borders) pathShape(context,borders,null,"#bedf8c66",.65);
+  pathShape(context,sphere,null,"#ccf687aa",1.15);
 }
 function paintMap() {
   frame = 0;
@@ -382,15 +395,15 @@ function paintMap() {
     paintGlobe(ctx,sphere);
   } else {
     const ocean = ctx.createRadialGradient(width*.48,height*.44,10,width*.48,height*.47,Math.max(width,height)*.62);
-    ocean.addColorStop(0,"#142b37");
-    ocean.addColorStop(1,"#0a161f");
-    ctx.fillStyle = "#0a141d";
+    ocean.addColorStop(0,"#212b20");
+    ocean.addColorStop(1,"#131a14");
+    ctx.fillStyle = "#0d110e";
     ctx.fillRect(0,0,width,height);
-    pathShape(ctx,sphere,ocean,"#29414b");
-    pathShape(ctx,d3.geoGraticule().step([20,20])(),null,"#24404e",.55);
+    pathShape(ctx,sphere,ocean,"#36472d");
+    pathShape(ctx,globeGrid,null,"#445539",.55);
     if (land) {
-      pathShape(ctx,land,"#233e4a","#3b5965",.62);
-      if (borders) pathShape(ctx,borders,null,"#395663",.62);
+      pathShape(ctx,land,"#32422e","#71865d",.75);
+      if (borders) pathShape(ctx,borders,null,"#546c47",.65);
     }
   }
   positionMarkers(ctx,width,height);
@@ -481,57 +494,136 @@ function renderRoutes() {
   }
   render(performance.now());
 }
-function buildMarkers() {
-  const groups = new Map();
-  for (const item of state.visible) {
-    for (const country of item.targets) {
-      if (!countries[country]) continue;
-      if (!groups.has(country)) groups.set(country,[]);
-      groups.get(country).push(item);
+function mapDocuments(range) {
+  if (!byId("map-documents-period").checked || range.all) return osint.entries;
+  return osint.entries.filter(item=>item.date && inPeriod({when:item.date},range));
+}
+const unlocatedCases = () => state.visible.filter(item=>!item.targets.some(code=>countries[code]));
+
+function openMapData(title) {
+  byId("map-data-title").textContent=title;
+  const body=byId("map-data-body");
+  body.replaceChildren();
+  if (!mapDataDialog.open) mapDataDialog.showModal();
+  return body;
+}
+function showMapDocuments(documents, code) {
+  const body=openMapData(code ? "Fontes OSINT · "+osint.regions[code] : "Documentos no mapa");
+  body.append(create("p","","Os documentos aparecem pelo local da fonte, com comunicados, investigações, estatísticas e boletins. Os casos documentados têm ficha própria."));
+  if (!documents.length) body.append(create("p","empty","Nenhum documento neste recorte."));
+  for (const item of [...documents].sort((a,b)=>(b.date || "").localeCompare(a.date || ""))) {
+    const card=create("article","map-document");
+    const date=item.date ? fullFormat.format(new Date(item.date+"T12:00:00-03:00")) : "Sem data informada";
+    card.append(create("p","map-document-meta",[osint.regions[item.region],osint.types[item.type],date].join(" · ")));
+    card.append(create("h3","",item.title),create("p","",item.summary));
+    for (const [label,url,language] of item.links) card.append(publicLink(label+" ("+language+")",url));
+    const incident=editorial.find(record=>record.id===item.incidentId);
+    if (incident) {
+      const button=create("button","button map-case-link","Abrir caso relacionado");
+      button.type="button";
+      button.addEventListener("click",()=>incidentDetail(incident));
+      card.append(button);
     }
+    body.append(card);
   }
-  hideTooltip();
-  markerLayer.replaceChildren();
-  points = new Map();
-  for (const [code,items] of groups) {
-    const label = countryName(code) + ", " + counterFormat.format(items.length) + (items.length === 1 ? " registro" : " registros");
-    const marker = create("button","marker");
-    marker.type = "button";
-    marker.setAttribute("aria-label",label);
+}
+function showMapCases(items, code) {
+  const body=openMapData(code ? "Casos · "+countryName(code) : "Casos sem ponto no mapa");
+  if (!code) body.append(create("p","","Casos do período e dos filtros ativos cuja localização não pode ser exibida na cartografia."));
+  if (!items.length) { body.append(create("p","empty","Nenhum caso neste recorte.")); return; }
+  const list=create("div","map-case-list");
+  const more=create("button","more","Mostrar mais casos");
+  more.type="button";
+  let next=0;
+  function addPage() {
+    const page=items.slice(next,next+25);
+    list.append(...page.map(incidentButton));
+    next+=page.length;
+    more.hidden=next>=items.length;
+  }
+  more.addEventListener("click",addPage);
+  body.append(list,more);
+  addPage();
+}
+function showCountryCases(code,items,marker,label) {
+  if (mapDialog.open) { hideTooltip(); showMapCases(items,code); return; }
+  state.selected=state.selected===code ? "" : code;
+  state.limit=30;
+  for (const {code:other,kind,marker:button} of points.values()) {
+    if (kind!=="case") continue;
+    button.classList.toggle("active",other===state.selected);
+    button.setAttribute("aria-pressed",String(other===state.selected));
+  }
+  showTooltip(marker,label,items,"case",true);
+  renderTimeline();
+}
+function addMapMarker(code,items,kind) {
+  const documents=kind==="document";
+  const quantity=counterFormat.format(items.length);
+  const label=documents
+    ? osint.regions[code]+", "+quantity+(items.length===1 ? " documento OSINT" : " documentos OSINT")
+    : countryName(code)+", "+quantity+(items.length===1 ? " caso" : " casos");
+  const marker=create("button","marker");
+  marker.type="button";
+  marker.dataset.kind=kind;
+  marker.setAttribute("aria-label",label);
+  if (!documents) {
     marker.setAttribute("aria-pressed",String(state.selected===code));
     marker.classList.toggle("active",state.selected===code);
-    if (items.length > 1) marker.dataset.count = items.length;
-    if (items.length >= 100) marker.dataset.countLong = "";
-    if (items.some(usesAI)) marker.dataset.ai = "";
-    marker.append(create("span","",items.length>1 ? counterFormat.format(items.length) : ""));
-    marker.addEventListener("pointermove",event => {
-      if (event.pointerType!=="touch" && tooltipMarker!==marker) showTooltip(marker,label,items);
-    });
-    marker.addEventListener("pointerleave",() => {
-      if (tooltipMarker===marker && !marker.matches(":focus-visible")) hideTooltip();
-    });
-    marker.addEventListener("focus",() => {
-      if (marker.matches(":focus-visible")) showTooltip(marker,label,items);
-    });
-    marker.addEventListener("blur",() => { if (tooltipMarker===marker) hideTooltip(); });
-    marker.addEventListener("click",() => {
-      state.selected = state.selected === code ? "" : code;
-      state.limit = 30;
-      for (const [other,{marker:btn}] of points) {
-        btn.classList.toggle("active",other===state.selected);
-        btn.setAttribute("aria-pressed",String(other===state.selected));
-      }
-      showTooltip(marker,label,items,true);
-      renderTimeline();
-    });
-    markerLayer.append(marker);
-    points.set(code,{marker});
+    if (items.some(usesAI)) marker.dataset.ai="";
   }
+  if (items.length>1 || documents) marker.dataset.count=items.length;
+  if (items.length>=100) marker.dataset.countLong="";
+  marker.append(create("span","",marker.dataset.count ? quantity : ""));
+  marker.addEventListener("pointermove",event=>{
+    if (event.pointerType!=="touch" && tooltipMarker!==marker) showTooltip(marker,label,items,kind);
+  });
+  marker.addEventListener("pointerleave",()=>{
+    if (tooltipMarker===marker && !marker.matches(":focus-visible")) hideTooltip();
+  });
+  marker.addEventListener("focus",()=>{
+    if (marker.matches(":focus-visible")) showTooltip(marker,label,items,kind);
+  });
+  marker.addEventListener("blur",()=>{if (tooltipMarker===marker) hideTooltip();});
+  marker.addEventListener("click",()=>{
+    if (documents) { hideTooltip(); showMapDocuments(items,code); return; }
+    showCountryCases(code,items,marker,label);
+  });
+  markerLayer.append(marker);
+  points.set(kind+code,{code,kind,marker});
+}
+function buildMarkers(range = getDateRange(new Date())) {
+  hideTooltip();
+  markerLayer.replaceChildren();
+  points.clear();
+  const caseGroups=new Map(), documentGroups=new Map();
+  for (const item of state.visible) {
+    for (const code of item.targets) {
+      if (!countries[code]) continue;
+      if (!caseGroups.has(code)) caseGroups.set(code,[]);
+      caseGroups.get(code).push(item);
+    }
+  }
+  const documents=mapDocuments(range);
+  for (const item of documents) {
+    if (!documentGroups.has(item.region)) documentGroups.set(item.region,[]);
+    documentGroups.get(item.region).push(item);
+  }
+  for (const [code,items] of caseGroups) addMapMarker(code,items,"case");
+  for (const [code,items] of documentGroups) {
+    if (countries[code]) addMapMarker(code,items,"document");
+  }
+  const unlocated=unlocatedCases().length;
+  const located=state.visible.length-unlocated;
+  const documentScope=byId("map-documents-period").checked && !range.all ? " do período" : " do acervo";
+  byId("map-layer-counts").textContent=counterFormat.format(located)+" com localização · "+counterFormat.format(documents.length)+" documentos"+documentScope;
+  byId("map-list-documents").textContent="Documentos OSINT ("+counterFormat.format(documents.length)+")";
+  byId("map-list-unlocated").textContent="Casos sem ponto no mapa ("+counterFormat.format(unlocated)+")";
   queuePaint();
 }
 function positionMarkers(ctx,w,h) {
   const displayed = [];
-  for (const [code,{marker}] of points) {
+  for (const {code,marker} of points.values()) {
     const p = displayPoint(countries[code].slice(0,2));
     marker.hidden = !p || p[0]<5 || p[1]<5 || p[0]>w-5 || p[1]>h-5;
     if (!marker.hidden) displayed.push({marker,base:p,x:p[0],y:p[1]});
@@ -557,21 +649,21 @@ function positionMarkers(ctx,w,h) {
       ctx.beginPath();
       ctx.moveTo(...base);
       ctx.lineTo(x,y);
-      ctx.strokeStyle="#7eaaad85";
+      ctx.strokeStyle="#a9bd8d8c";
       ctx.lineWidth=1;
       ctx.stroke();
     }
   }
 }
-function showTooltip(marker,label,items,dismiss=false) {
+function showTooltip(marker,label,items,kind,dismiss=false) {
   clearTimeout(tooltipTimer);
   tooltipMarker=marker;
   tooltip.replaceChildren(create("strong","",label));
   const list = create("ul");
-  const ranked=[...items].sort((a,b)=>Number(usesAI(b))-Number(usesAI(a)) || Number(b.collection==="editorial")-Number(a.collection==="editorial"));
+  const ranked=kind==="document" ? items : [...items].sort((a,b)=>Number(usesAI(b))-Number(usesAI(a)) || Number(b.collection==="editorial")-Number(a.collection==="editorial"));
   for (const item of ranked.slice(0,3)) list.append(create("li","",item.title));
   tooltip.append(list);
-  if (items.length>3) tooltip.append(create("small","","+"+(items.length-3)+" na linha do tempo"));
+  if (items.length>3) tooltip.append(create("small","","+"+(items.length-3)+(kind==="document" ? " documentos" : " casos")));
   tooltip.hidden = false;
   const markerBox = marker.getBoundingClientRect(), stageBox = stage.getBoundingClientRect();
   tooltip.style.left=Math.max(8,Math.min(stageBox.width-tooltip.offsetWidth-8,markerBox.left-stageBox.left+24))+"px";
@@ -594,7 +686,7 @@ function showIncidentMap(show) {
   byId("map-telemetry").setAttribute("aria-pressed",String(!show));
   byId("map-incidents").setAttribute("aria-pressed",String(show));
   byId("radar-map-heading").textContent=show ? "Mapa de incidentes" : "Detecções ao vivo";
-  byId("radar-map-description").textContent=show ? "Casos do período selecionado" : "Telemetria dos produtos da Kaspersky";
+  byId("radar-map-description").textContent=show ? "Casos do período e fontes OSINT" : "Telemetria dos produtos da Kaspersky";
   if (show) buildMarkers();
   else { hideTooltip(); renderRoutes(); }
   updateSpin();
@@ -625,6 +717,7 @@ function sourceDialog() {
   body.append(create("p","","O intervalo personalizado inclui os dois dias selecionados no horário de Brasília. Casos com data sem hora entram em 24h ou 72h quando a data é posterior ao início da janela. As fichas mostram a data da ocorrência quando conhecida."));
   body.append(create("p","","O filtro de IA inclui uso de IA relatado pela fonte em qualquer etapa. Casos com participação apenas suspeita aparecem na lista geral e indicam a incerteza na ficha."));
   body.append(create("p","","Casos apurados em documentos OSINT fazem parte dos totais. Relatórios que descrevem uma campanha ou vários episódios conjuntamente entram como um registro. Estatísticas e alegações em apuração ficam disponíveis no acervo."));
+  body.append(create("p","","No mapa de incidentes, círculos indicam o local do caso ou da notificação quando informado. Marcadores quadrados agrupam documentos pelo local da fonte. A lista de casos sem ponto reúne os registros sem localização mapeável."));
   body.append(create("h4","","Cruzamento de fontes"),create("p","","As fichas marcadas com Fontes cruzadas comparam ao menos duas publicações sobre o mesmo caso e registram o que convergiram em relatar e o que segue em aberto. Uma reportagem pode se apoiar no mesmo comunicado, o que não constitui uma segunda confirmação independente."));
   body.append(create("h4","","Feeds consultados automaticamente"));
   const feeds=create("ul");
@@ -812,7 +905,7 @@ function render() {
   byId("start-date").max=byId("end-date").max=dayKey(now);
   renderCoverage();
   renderTimeline();
-  if (!mapPanel.hidden) buildMarkers();
+  if (!mapPanel.hidden) buildMarkers(range);
 }
 function selectPeriod(period, customRange = null) {
   state.period=period;
@@ -862,6 +955,9 @@ function bind() {
   byId("search").addEventListener("input",event=>{state.query=event.target.value;state.limit=30;render();});
   byId("clear-country").addEventListener("click",()=>{state.selected="";state.limit=30;render();});
   byId("show-routes").addEventListener("change",event=>{state.showRoutes=event.target.checked;renderRoutes();});
+  byId("map-documents-period").addEventListener("change",()=>buildMarkers());
+  byId("map-list-documents").addEventListener("click",()=>showMapDocuments(mapDocuments(getDateRange(new Date()))));
+  byId("map-list-unlocated").addEventListener("click",()=>showMapCases(unlocatedCases()));
   byId("map-telemetry").addEventListener("click",()=>showIncidentMap(false));
   byId("map-incidents").addEventListener("click",()=>showIncidentMap(true));
   byId("map-in").addEventListener("click",()=>zoom(1.32));
