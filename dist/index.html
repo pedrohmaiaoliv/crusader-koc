@@ -72,10 +72,22 @@
         <div id="timeline" class="timeline"></div>
       </section>
     </div>
+    <section class="panel signals-panel" aria-labelledby="signals-heading">
+      <div><h2 id="signals-heading">Sinais indiretos</h2><p>Compare datas do índice da pizza do Pentágono com divulgações de incidentes.</p></div>
+      <button class="button" id="signals-button" type="button">Comparar datas</button>
+    </section>
     <footer class="footer"><span>Horários em Brasília · Períodos pela data de divulgação</span><span id="date-range"></span></footer>
   </main>
   <dialog id="source-dialog" aria-labelledby="source-title"><div class="dialog-heading"><h2 id="source-title">Fontes e critérios</h2><form method="dialog"><button class="close" aria-label="Fechar">×</button></form></div><div id="source-body" class="dialog-body"></div></dialog>
   <dialog id="news-dialog" aria-labelledby="news-title"><div class="dialog-heading"><h2 id="news-title">Notícias recentes</h2><form method="dialog"><button class="close" aria-label="Fechar">×</button></form></div><div id="news-body" class="dialog-body"></div></dialog>
+  <dialog id="signals-dialog" aria-labelledby="signals-title">
+    <div class="dialog-heading"><h2 id="signals-title">Índice da pizza do Pentágono</h2><form method="dialog"><button class="close" aria-label="Fechar">×</button></form></div>
+    <div class="dialog-body">
+      <p>Os rastreadores usam estimativas de movimento nos restaurantes do entorno, publicadas pelo Google Maps. São observações pontuais. Coincidências de data, por si sós, não indicam relação com ciberataques.</p>
+      <div class="signal-filters"><label>Observação histórica <select id="signal-date"></select></label><label>Incidentes em <select id="signal-country"><option value="">Todo o mundo</option><option value="US">Estados Unidos</option></select></label></div>
+      <div id="signal-result" aria-live="polite"></div>
+    </div>
+  </dialog>
   <dialog id="incident-dialog" aria-labelledby="incident-title"><div class="dialog-heading"><h2 id="incident-title">Incidente</h2><form method="dialog"><button class="close" aria-label="Fechar">×</button></form></div><div id="incident-body" class="dialog-body"></div></dialog>
 </body>
 </html>

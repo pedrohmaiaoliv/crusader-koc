@@ -101,8 +101,20 @@ dialog::backdrop{background:#071019bd;backdrop-filter:blur(3px)}
 .dialog-body .incident-label{color:var(--type-color,var(--teal));font-size:13px;font-weight:700}
 .dialog-body .route-detail{padding:10px 12px;border-left:2px solid var(--amber);background:#30271f;color:#ffd6ac;margin:13px 0}
 .dialog-body .source-link{display:inline-block;margin:5px 10px 3px 0}
+.signals-panel{display:flex;align-items:center;justify-content:space-between;gap:13px;margin-top:14px;padding:14px 16px}
+.signals-panel h2{font-size:16px}
+.signals-panel p{color:var(--muted);font-size:13px;margin-top:3px}
+.signals-panel button{flex:none}
+.signal-filters{display:flex;gap:10px;margin:12px 0 14px;flex-wrap:wrap}
+.signal-filters label{display:grid;gap:4px;font-size:14px;color:#c6d7df}
+.signal-filters select{border:1px solid #36515e;border-radius:6px;background:#14232e;color:var(--text);padding:6px 8px}
+.signal-days{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:12px 0}
+.signal-day{border:1px solid #304552;border-radius:7px;padding:8px;color:var(--muted);font-size:13px}
+.signal-day strong{display:block;font-size:22px;color:var(--text);line-height:1.25}
+.signal-day.current{border-color:#40817a;background:#18302f}
+.signal-result-list{font-size:14px}
 @media(max-width:950px){.wrap{width:calc(100% - 36px)}.dashboard{grid-template-columns:minmax(0,1fr) minmax(260px,300px)}.periods button{padding-inline:9px}.search-box input{width:125px}.filter-actions{gap:7px}}
 @media(max-width:740px){.dashboard{grid-template-columns:minmax(0,1fr)}.timeline{max-height:450px}.filters{align-items:stretch;flex-direction:column}.periods{width:max-content;max-width:100%}.filter-actions{justify-content:stretch}.search-box{flex:1}.search-box input{width:100%}.intro{padding-top:28px}.map-stage{height:clamp(310px,60vw,440px)}}
 @media(max-width:460px){.wrap{width:calc(100% - 22px)}.top-inner{min-height:58px}.live-status{display:none}.intro{padding-bottom:19px}.periods{width:100%;justify-content:space-between;gap:0}.periods button{padding-inline:6px;font-size:13px}.stats{gap:7px}.stats article{display:block;min-height:86px;padding:8px}.stats article div{gap:4px;min-height:28px;margin-bottom:5px}.stats h2{font-size:12px}.stat-icon{min-width:21px;height:21px;font-size:15px}.stats strong{font-size:24px}.panel-header{padding-inline:11px}.map-footer{padding-inline:10px;gap:7px}.legend{gap:10px}.footer{display:block}.footer span{display:block}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important}}
-@media(max-width:460px){.top-actions{gap:5px}.top-actions .button{padding-inline:6px;font-size:12px}.brand{gap:6px;font-size:13px}.brand-icon{width:27px;height:27px}.brand-icon svg{width:19px;height:19px}}
+@media(max-width:460px){.top-actions{gap:5px}.top-actions .button{padding-inline:6px;font-size:12px}.brand{gap:6px;font-size:13px}.brand-icon{width:27px;height:27px}.brand-icon svg{width:19px;height:19px}.signals-panel{align-items:flex-start;flex-direction:column}}

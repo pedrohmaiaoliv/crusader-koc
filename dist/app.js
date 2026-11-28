@@ -32,6 +32,16 @@ const referenceSources = [
   ["EuRepoC","https://eurepoc.eu/"],
   ["What Was Hacked","https://whatwashacked.com/data-breaches/2026-11"]
 ];
+const pizzaArchive = "https://pentagonpizzaalert.com/history";
+const pizzaObservations = [
+  ["2026-11-25","Quatro rastreadores foram consultados em uma leitura pontual com atividade baixa ou normal. A maior parte dos estabelecimentos estava fechada ou sem dados.","Argos Atlas","https://www.argosatlas.com/en/blog/pentagon-pizza-index/"],
+  ["2026-07-24","O arquivo registrou movimento acima do padrão para o horário.","Pentagon Pizza Alert",pizzaArchive],
+  ["2026-07-23","O arquivo registrou movimento acima do padrão perto do horário de almoço.","Pentagon Pizza Alert",pizzaArchive],
+  ["2026-07-16","O arquivo registrou movimento acima do padrão perto do horário de almoço.","Pentagon Pizza Alert",pizzaArchive],
+  ["2026-07-08","O arquivo registrou movimento acima do padrão no fim da manhã.","Pentagon Pizza Alert",pizzaArchive],
+  ["2026-07-04","A maior alta da série publicada ocorreu no feriado de Independência dos Estados Unidos.","Pentagon Pizza Alert",pizzaArchive],
+  ["2026-06-19","O arquivo registrou movimento acima do padrão à noite.","Pentagon Pizza Alert",pizzaArchive]
+];
 const zone = "America/Sao_Paulo";
 const dayMs = 86400000;
 const dayFormat = new Intl.DateTimeFormat("en-CA",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit"});
@@ -395,6 +405,31 @@ function renderNews() {
   }
   box.append(list);
 }
+function renderSignal() {
+  const [date,note,source,url]=pizzaObservations[byId("signal-date").value];
+  const country=byId("signal-country").value;
+  const box=byId("signal-result");
+  const anchor=new Date(date+"T12:00:00-03:00");
+  const days=[-1,0,1].map(offset=>dayKey(new Date(+anchor+offset*dayMs)));
+  const events=incidentData.filter(item=>(!country || item.country===country) && days.includes(dayKey(item.measured)))
+    .sort((a,b)=>a.measured-b.measured);
+  box.replaceChildren(create("p","",note),publicLink(source,url),create("h4","","Divulgações na base do Atlas"));
+  const counts=create("div","signal-days");
+  for (const [index,day] of days.entries()) {
+    const cell=create("div",index===1 ? "signal-day current" : "signal-day");
+    cell.append(create("span","",["Dia anterior","Mesmo dia","Dia seguinte"][index]),create("strong","",events.filter(item=>dayKey(item.measured)===day).length));
+    counts.append(cell);
+  }
+  box.append(counts);
+  if (!events.length) { box.append(create("p","","Nenhuma divulgação catalogada nessa janela.")); return; }
+  const list=create("ul","signal-result-list");
+  for (const item of events) {
+    const li=create("li");
+    li.append(document.createTextNode(itemDate(item)+" · "+countryName(item.country)+" · "),publicLink(item.title,item.url));
+    list.append(li);
+  }
+  box.append(list);
+}
 async function syncNews() {
   try {
     const result=await fetch("./api/news",{cache:"no-cache"});
@@ -440,6 +475,10 @@ function bind() {
   byId("view-globe").addEventListener("click",()=>changeProjection("globe"));
   byId("sources-button").addEventListener("click",sourceDialog);
   byId("news-button").addEventListener("click",()=>{renderNews();byId("news-dialog").showModal();});
+  pizzaObservations.forEach(([date],index)=>byId("signal-date").append(new Option(fullFormat.format(new Date(date+"T12:00:00-03:00")),index)));
+  byId("signal-date").addEventListener("change",renderSignal);
+  byId("signal-country").addEventListener("change",renderSignal);
+  byId("signals-button").addEventListener("click",()=>{renderSignal();byId("signals-dialog").showModal();});
   canvas.addEventListener("pointerdown",event=>{
     hideTooltip();
     canvas.setPointerCapture(event.pointerId);
