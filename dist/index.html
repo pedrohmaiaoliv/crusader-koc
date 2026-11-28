@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1119">
+  <meta name="description" content="Explore incidentes cibernéticos de divulgação pública por data, país, tipo e fonte.">
+  <title>Atlas Ciber · Radar de incidentes</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d292b'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%2365efdc'/%3E%3Ccircle cx='16' cy='16' r='5' fill='none' stroke='%2365efdc'/%3E%3Cpath d='M16 16l8-8' stroke='%2365efdc' stroke-width='2'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./vendor/d3-array.js"></script>
+  <script defer src="./vendor/d3-geo.js"></script>
+  <script defer src="./vendor/topojson.js"></script>
+  <script defer src="./data.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap top-inner">
+      <a class="brand" href="./" aria-label="Atlas Ciber, início">
+        <span class="brand-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12L19 5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg></span>
+        <span>ATLAS<span class="brand-accent"> CIBER</span></span>
+      </a>
+      <div class="top-actions">
+        <span class="live-status"><span class="status-light"></span><span id="sync-label">Consultar fontes</span></span>
+        <button class="button" id="news-button" type="button">Notícias recentes</button>
+        <button class="button" id="sources-button" type="button">Fontes e critérios</button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <section aria-labelledby="page-heading" class="intro">
+      <h1 id="page-heading">Radar global de <span>ciberataques</span></h1>
+      <p>Explore incidentes divulgados, países afetados e atribuições documentadas.</p>
+    </section>
+    <section class="filters" aria-label="Filtros de incidentes">
+      <div class="periods" role="group" aria-label="Período de divulgação">
+        <button type="button" data-window="24" aria-pressed="false">24 horas</button>
+        <button type="button" data-window="72" aria-pressed="false">72 horas</button>
+        <button type="button" data-window="1m" aria-pressed="true">1 mês</button>
+        <button type="button" data-window="3m" aria-pressed="false">3 meses</button>
+        <button type="button" data-window="6m" aria-pressed="false">6 meses</button>
+      </div>
+      <div class="filter-actions">
+        <select id="category" aria-label="Tipo de incidente"><option value="">Todos os tipos</option></select>
+        <label class="search-box"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input type="search" id="search" placeholder="Buscar incidente" aria-label="Buscar por incidente, país ou organização"></label>
+      </div>
+    </section>
+    <section class="stats" aria-label="Resumo dos incidentes selecionados">
+      <article><div><span class="stat-icon panel-teal" aria-hidden="true">◎</span><h2>Incidentes</h2></div><strong id="stat-count">…</strong></article>
+      <article><div><span class="stat-icon panel-blue" aria-hidden="true">◈</span><h2>Países e territórios</h2></div><strong id="stat-countries">…</strong></article>
+      <article><div><span class="stat-icon panel-amber" aria-hidden="true">⇢</span><h2>Rotas atribuídas</h2></div><strong id="stat-routes">…</strong></article>
+    </section>
+    <div class="dashboard">
+      <section class="panel map-panel" aria-labelledby="map-heading">
+        <div class="panel-header"><div><h2 id="map-heading">Mapa de incidentes</h2><p>Pontos agrupados por país ou território</p></div><div class="view-switch" role="group" aria-label="Visualização do mapa"><button id="view-world" aria-pressed="true" type="button">Mapa</button><button id="view-globe" aria-pressed="false" type="button">Globo</button></div></div>
+        <div id="map-stage" class="map-stage">
+          <canvas id="map" aria-hidden="true"></canvas>
+          <div id="markers" class="markers" aria-label="Países com incidentes"></div>
+          <div id="map-tooltip" class="map-tooltip" hidden></div>
+          <div class="map-tools" aria-label="Controles do mapa">
+            <button type="button" id="map-in" title="Aproximar" aria-label="Aproximar">+</button>
+            <button type="button" id="map-out" title="Afastar" aria-label="Afastar">−</button>
+            <button type="button" id="map-reset" title="Recentrar" aria-label="Recentrar">⌖</button>
+          </div>
+        </div>
+        <div class="map-footer"><div class="legend"><span><i class="legend-point"></i> País afetado</span><span><i class="legend-line"></i> Atribuição pública</span></div><label class="routes-toggle"><input id="show-routes" type="checkbox" checked> Mostrar rotas</label></div>
+      </section>
+      <section class="panel timeline-panel" aria-labelledby="timeline-heading">
+        <div class="panel-header"><div><h2 id="timeline-heading">Linha do tempo</h2><p>Da divulgação mais recente</p></div><span class="count-pill" id="timeline-count" aria-live="polite"></span></div>
+        <div id="country-filter" class="country-filter" hidden><span id="selected-country"></span><button type="button" id="clear-country" aria-label="Limpar filtro de país">×</button></div>
+        <div id="timeline" class="timeline"></div>
+      </section>
+    </div>
+    <footer class="footer"><span>Horários em Brasília · Períodos pela data de divulgação</span><span id="date-range"></span></footer>
+  </main>
+  <dialog id="source-dialog" aria-labelledby="source-title"><div class="dialog-heading"><h2 id="source-title">Fontes e critérios</h2><form method="dialog"><button class="close" aria-label="Fechar">×</button></form></div><div id="source-body" class="dialog-body"></div></dialog>
+  <dialog id="news-dialog" aria-labelledby="news-title"><div class="dialog-heading"><h2 id="news-title">Notícias recentes</h2><form method="dialog"><button class="close" aria-label="Fechar">×</button></form></div><div id="news-body" class="dialog-body"></div></dialog>
+  <dialog id="incident-dialog" aria-labelledby="incident-title"><div class="dialog-heading"><h2 id="incident-title">Incidente</h2><form method="dialog"><button class="close" aria-label="Fechar">×</button></form></div><div id="incident-body" class="dialog-body"></div></dialog>
+</body>
+</html>
