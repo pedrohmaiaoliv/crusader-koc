@@ -16,6 +16,14 @@ const types = {
   intrusao:["Intrusão ou interrupção","#6beed8"], terceiros:["Incidente em fornecedor","#c4afff"],
   espionagem:["Espionagem","#f6b983"], ddos:["DDoS","#f8d584"]
 };
+const aiRoles = {
+  autonomo:"Agente sem direção humana para a intrusão",
+  orquestrado:"Agentes dirigidos por humanos",
+  assistido:"IA usada como apoio",
+  indefinido:"Uso de IA confirmado, autonomia indefinida",
+  suspeito:"Participação de IA suspeita"
+};
+const collections = {editorial:"Pesquisa editorial",umd:"Universidade de Maryland",census:"Breach Census"};
 const newsSources = [
   ["Cyber Security Brazil","https://www.cybersecbrazil.com.br/"],
   ["The Record","https://therecord.media/"],
@@ -29,6 +37,8 @@ const referenceSources = [
   ["European Cyber Incident Observatory","https://lab.globaltradealert.org/cyber-incidents"],
   ["KonBriefing","https://www.konbriefing.com/en-topics/cyber-attacks.html"],
   ["Cyber Events Database · Universidade de Maryland","https://dgi.umd.edu/research-impact/publications/cyber-events-database-home"],
+  ["Breach Census · notificações públicas (CC BY 4.0)","https://breachcensus.com/developers"],
+  ["AI Hacking Incidents · catálogo para pesquisa","https://hackingincidents.ai/incidents/"],
   ["EuRepoC","https://eurepoc.eu/"],
   ["What Was Hacked","https://whatwashacked.com/data-breaches/2026-11"]
 ];
@@ -48,18 +58,84 @@ const dayFormat = new Intl.DateTimeFormat("en-CA",{timeZone:zone,year:"numeric",
 const dateFormat = new Intl.DateTimeFormat("pt-BR",{timeZone:zone,day:"2-digit",month:"short"});
 const fullFormat = new Intl.DateTimeFormat("pt-BR",{timeZone:zone,day:"2-digit",month:"short",year:"numeric"});
 const timeFormat = new Intl.DateTimeFormat("pt-BR",{timeZone:zone,hour:"2-digit",minute:"2-digit"});
+const regionFormat = new Intl.DisplayNames("pt-BR",{type:"region"});
 const dayKey = date => {
   const parts = Object.fromEntries(dayFormat.formatToParts(date).map(part => [part.type,part.value]));
   return [parts.year,parts.month,parts.day].join("-");
 };
 const normalize = value => String(value).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
-const countryName = code => countries[code]?.[2] || "Local não determinado";
-const incidentData = window.ATLAS_DATA.map(([id,when,country,type,title,description,status,source,url,origin,attribution,otherSource,otherUrl]) => ({
+const countryName = code => code ? countries[code]?.[2] || regionFormat.of(code) : "Local não determinado";
+const parseRecords = rows => rows.map(([id,when,country,type,title,description,status,source,url,origin,attribution,otherSource,otherUrl,meta={}]) => ({
   id,when,country,type,title,description,status,source,url,origin,attribution,otherSource,otherUrl,
+  collection:meta.collection || "editorial",org:meta.org,occurred:meta.occurred,geo:meta.geo,
+  ai:meta.ai,evidence:meta.evidence,targets:meta.targets || (country ? [country] : []),
   precise: when.length > 10,
   measured: new Date(when.length > 10 ? when : when + "T12:00:00-03:00")
 }));
-const state = {period:"1m", category:"", query:"", selected:"", showRoutes:true, visible:[], projection:"map", limit:30, news:[], feedStatuses:[]};
+const editorial = parseRecords(window.MERIDIANO_DATA);
+let university = [], censusSnapshot = [], censusLive = [], incidentData = editorial;
+let historicalThrough = "", censusStatus = null;
+const state = {period:"1m", category:"", ai:"", collection:"", query:"", selected:"", showRoutes:true, visible:[], projection:"globe", limit:30, news:[], feedStatuses:[]};
+const countryMatches = (item,code) => item.targets.includes(code);
+const targetLabel = item => item.targets.map(countryName).join(", ") || "Local não determinado";
+const compact = value => normalize(value || "").replace(/[^a-z0-9]+/g," ").trim();
+const counterFormat = new Intl.NumberFormat("pt-BR");
+
+function linkKey(value) {
+  try {
+    const url=new URL(value);
+    for (const key of [...url.searchParams.keys()]) if (key.startsWith("utm_") || key==="trk") url.searchParams.delete(key);
+    return url.hostname.replace(/^www\./,"")+url.pathname.replace(/\/$/,"")+url.search+url.hash;
+  } catch { return ""; }
+}
+
+const shareTarget = (a,b) => a.targets.some(code=>countryMatches(b,code));
+const nameMatches = (a,b) => {
+  if (!a || !b) return false;
+  const left=compact(a), right=compact(b);
+  return left.length>=4 && left===right;
+};
+function rebuildIncidents() {
+  const combined=new Map();
+  const directLinks=new Map(), notices=new Set();
+  for (const item of [...editorial,...university,...censusLive,...censusSnapshot]) {
+    if (combined.has(item.id)) continue;
+    const url=linkKey(item.url);
+    const matching=(url ? directLinks.get(url) : null) || [];
+    const knownDuplicate=matching.some(existing=>{
+      const sameOrg=nameMatches(existing.org,item.org);
+      if (existing.collection===item.collection && !sameOrg) return false;
+      return shareTarget(existing,item) && (sameOrg || Math.abs(existing.measured-item.measured)<7*dayMs);
+    });
+    if (knownDuplicate) continue;
+    if (item.collection!=="editorial" && item.org && !/^(unknown|undetermined|at least|multiple|various|anonymous|unnamed|unspecified)\b/i.test(item.org)) {
+      const words=compact(item.org).replace(/\b(ltd|limited|llc|corp|inc)\b\s*$/,"").trim();
+      if (words.length>=4) {
+        const sameCase=editorial.some(existing=>shareTarget(existing,item) && (
+          item.occurred && item.occurred===existing.occurred || Math.abs(existing.measured-item.measured)<=7*dayMs
+        ) && (nameMatches(existing.org,item.org) || (" "+compact(existing.title)+" ").includes(" "+words+" ")));
+        if (sameCase) continue;
+        const dailyKey=[item.collection,item.country,dayKey(item.measured),words].join("|");
+        if (notices.has(dailyKey)) continue;
+        notices.add(dailyKey);
+      }
+    }
+    combined.set(item.id,item);
+    if (url) directLinks.set(url,[...matching,item]);
+  }
+  incidentData=[...combined.values()];
+}
+
+function routePairs(items) {
+  const results=new Map();
+  for (const item of items) {
+    if (!item.origin || !countries[item.origin]) continue;
+    for (const target of item.targets) {
+      if (target!==item.origin && countries[target]) results.set(item.origin+target,{origin:item.origin,target});
+    }
+  }
+  return [...results.values()];
+}
 const create = (tag,className,label) => {
   const el = document.createElement(tag);
   if (className) el.className = className;
@@ -68,7 +144,10 @@ const create = (tag,className,label) => {
 };
 function publicLink(label, url) {
   const anchor = create("a","source-link",label);
-  try { const parsed = new URL(url); if (parsed.protocol === "https:") anchor.href = parsed.href; } catch { return anchor; }
+  try {
+    const parsed = new URL(url);
+    if ((parsed.protocol==="https:" || parsed.protocol==="http:") && !parsed.username && !parsed.password && !parsed.hostname.endsWith(".onion")) anchor.href=parsed.href;
+  } catch { return anchor; }
   anchor.target = "_blank";
   anchor.rel = "noopener noreferrer";
   return anchor;
@@ -95,8 +174,10 @@ function findVisible(now) {
   const q = normalize(state.query.trim());
   const matches = incidentData.filter(item => {
     if (!inPeriod(item,from,now) || (state.category && item.type !== state.category)) return false;
+    if (state.collection && state.collection!==item.collection) return false;
+    if (state.ai && (state.ai==="documented" ? !item.ai : state.ai!==item.ai)) return false;
     if (!q) return true;
-    return normalize([item.title,item.description,item.source,item.status,types[item.type][0],countryName(item.country),countryName(item.origin)].join(" ")).includes(q);
+    return normalize([item.title,item.description,item.source,item.status,types[item.type][0],targetLabel(item),countryName(item.origin),aiRoles[item.ai]].join(" ")).includes(q);
   });
   return matches.sort((a,b) => b.measured - a.measured);
 }
@@ -106,11 +187,23 @@ function incidentDetail(item) {
   box.style.setProperty("--type-color",types[item.type][1]);
   box.append(create("p","incident-label",types[item.type][0] + " · " + item.status));
   box.append(create("h3","",item.title));
-  box.append(create("p","",countryName(item.country) + " · " + itemDate(item,true) + (item.precise ? "" : " · horário da divulgação indisponível")));
+  box.append(create("p","",targetLabel(item) + " · " + itemDate(item,true) + (item.precise ? "" : " · horário da divulgação indisponível")));
   box.append(create("p","",item.description));
+  if (item.occurred) {
+    const occurred=fullFormat.format(new Date(item.occurred+"T12:00:00-03:00"));
+    box.append(create("p","","Data da ocorrência registrada em "+occurred+"."));
+  }
+  if (item.geo==="jurisdiction") box.append(create("p","","A localização indica a jurisdição da notificação."));
+  if (item.ai) {
+    const evidence=create("div","ai-detail");
+    evidence.append(create("strong","",aiRoles[item.ai]),create("div","",item.evidence));
+    box.append(evidence);
+  }
   if (item.origin) {
     const route = create("div","route-detail");
-    route.append(create("strong","",countryName(item.origin) + " → " + countryName(item.country)),create("div","",item.attribution));
+    const targets=item.targets.filter(code=>code!==item.origin).map(countryName);
+    const heading=targets.length ? countryName(item.origin)+" → "+targets.join(", ") : "Vínculo do operador com "+countryName(item.origin);
+    route.append(create("strong","",heading),create("div","",item.attribution));
     box.append(route);
   } else box.append(create("p","","Origem geográfica sem atribuição pública suficiente."));
   box.append(create("h4","","Fontes do incidente"),publicLink(item.source,item.url));
@@ -121,10 +214,10 @@ function renderTimeline(resetScroll = true) {
   const timeline = byId("timeline");
   if (resetScroll) timeline.scrollTop = 0;
   timeline.replaceChildren();
-  const list = state.selected ? state.visible.filter(item => item.country === state.selected) : state.visible;
+  const list = state.selected ? state.visible.filter(item => countryMatches(item,state.selected)) : state.visible;
   byId("country-filter").hidden = !state.selected;
   byId("selected-country").textContent = state.selected ? countryName(state.selected) : "";
-  byId("timeline-count").textContent = list.length;
+  byId("timeline-count").textContent = counterFormat.format(list.length);
   if (!list.length) {
     timeline.append(create("p","empty","Nenhum incidente da base corresponde a este recorte. Escolha outro período ou ajuste os filtros."));
     return;
@@ -137,7 +230,9 @@ function renderTimeline(resetScroll = true) {
     const date = create("time","",itemDate(item));
     date.dateTime = item.when;
     meta.append(create("span","",types[item.type][0]),date);
-    button.append(meta,create("span","event-title",item.title),create("span","event-caption",countryName(item.country) + " · " + item.source + (item.origin ? " · Atribuição" : "")));
+    const caption=create("span","event-caption",targetLabel(item)+" · "+item.source+(item.origin ? " · Atribuição" : ""));
+    if (item.ai) caption.append(create("span","ai-tag"," · "+aiRoles[item.ai]));
+    button.append(meta,create("span","event-title",item.title),caption);
     button.addEventListener("click",() => incidentDetail(item));
     timeline.append(button);
   }
@@ -160,6 +255,8 @@ canvas.after(routeCanvas);
 let land, borders, projection, mapSize = [0,0], mapScale = 1, drag, points = new Map();
 let pan = [0,0], rotate = [8,-17], frame = 0, routeFrame = 0;
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+let spinEnabled = !reducedMotion.matches;
+let spinFrame=0, spinClock=0, spinSuspendedUntil=0;
 
 function displayPoint(lonLat) {
   if (state.projection === "globe") {
@@ -213,6 +310,32 @@ function paintMap() {
 function queuePaint() {
   if (!frame) frame = requestAnimationFrame(paintMap);
 }
+function tickSpin(time) {
+  spinFrame=0;
+  if (!spinEnabled || state.projection!=="globe" || document.hidden || !land) return;
+  if (time-spinClock>=32) {
+    if (spinClock && !drag && tooltip.hidden && time>=spinSuspendedUntil) {
+      const advance=Math.min(time-spinClock,90)*.0018;
+      rotate=[(rotate[0]+advance+180)%360-180,rotate[1]];
+      queuePaint();
+    }
+    spinClock=time;
+  }
+  spinFrame=requestAnimationFrame(tickSpin);
+}
+function updateSpin() {
+  const control=byId("map-spin");
+  const label=spinEnabled ? "Pausar rotação" : "Girar globo";
+  control.hidden=state.projection!=="globe";
+  control.textContent=spinEnabled ? "Ⅱ" : "▷";
+  control.title=label;
+  control.setAttribute("aria-label",label);
+  control.setAttribute("aria-pressed",String(spinEnabled));
+  if (spinFrame) cancelAnimationFrame(spinFrame);
+  spinFrame=0;
+  spinClock=0;
+  if (!control.hidden && spinEnabled && !document.hidden && land) spinFrame=requestAnimationFrame(tickSpin);
+}
 function renderRoutes() {
   if (routeFrame) cancelAnimationFrame(routeFrame);
   routeFrame = 0;
@@ -222,15 +345,10 @@ function renderRoutes() {
   ctx.setTransform(factor,0,0,factor,0,0);
   ctx.clearRect(0,0,w,h);
   if (!state.showRoutes || !projection || document.hidden) return;
-  const routes = new Map();
-  for (const item of state.visible) {
-    if (item.origin && item.origin !== item.country && countries[item.origin] && countries[item.country]) {
-      routes.set(item.origin + item.country,item);
-    }
-  }
-  if (!routes.size) return;
-  const geometry = [...routes.values()].map(item => {
-    const a = countries[item.origin].slice(0,2), b = countries[item.country].slice(0,2);
+  const routes = routePairs(state.visible);
+  if (!routes.length) return;
+  const geometry = routes.map(({origin,target}) => {
+    const a = countries[origin].slice(0,2), b = countries[target].slice(0,2);
     const interpolate = d3.geoInterpolate(a,b);
     return {interpolate,a,feature:{type:"LineString",coordinates:Array.from({length:41},(_,k)=>interpolate(k/40))}};
   });
@@ -273,22 +391,26 @@ function renderRoutes() {
 function buildMarkers() {
   const groups = new Map();
   for (const item of state.visible) {
-    if (!countries[item.country]) continue;
-    if (!groups.has(item.country)) groups.set(item.country,[]);
-    groups.get(item.country).push(item);
+    for (const country of item.targets) {
+      if (!countries[country]) continue;
+      if (!groups.has(country)) groups.set(country,[]);
+      groups.get(country).push(item);
+    }
   }
   hideTooltip();
   markerLayer.replaceChildren();
   points = new Map();
   for (const [code,items] of groups) {
-    const label = countryName(code) + ", " + items.length + (items.length === 1 ? " incidente" : " incidentes");
+    const label = countryName(code) + ", " + counterFormat.format(items.length) + (items.length === 1 ? " registro" : " registros");
     const marker = create("button","marker");
     marker.type = "button";
     marker.setAttribute("aria-label",label);
     marker.setAttribute("aria-pressed",String(state.selected===code));
     marker.classList.toggle("active",state.selected===code);
     if (items.length > 1) marker.dataset.count = items.length;
-    marker.append(create("span","",items.length>1 ? items.length : ""));
+    if (items.length >= 100) marker.dataset.countLong = "";
+    if (items.some(item=>item.ai)) marker.dataset.ai = "";
+    marker.append(create("span","",items.length>1 ? counterFormat.format(items.length) : ""));
     marker.addEventListener("pointerenter",() => showTooltip(marker,label,items));
     marker.addEventListener("pointerleave",() => { if (document.activeElement !== marker) hideTooltip(); });
     marker.addEventListener("focus",() => showTooltip(marker,label,items));
@@ -315,13 +437,13 @@ function positionMarkers(ctx,w,h) {
     marker.hidden = !p || p[0]<5 || p[1]<5 || p[0]>w-5 || p[1]>h-5;
     if (!marker.hidden) displayed.push({marker,base:p,x:p[0],y:p[1]});
   }
-  for (let round=0;round<11;round++) {
+  for (let round=0;round<7;round++) {
     for (let i=0;i<displayed.length;i++) {
       for (let j=i+1;j<displayed.length;j++) {
         const a=displayed[i],b=displayed[j];
         const dx=b.x-a.x || .1, dy=b.y-a.y;
         const dist=Math.hypot(dx,dy);
-        const gap=a.marker.dataset.count && b.marker.dataset.count ? 26 : 21;
+        const gap=a.marker.hasAttribute("data-count-long") || b.marker.hasAttribute("data-count-long") ? 30 : a.marker.dataset.count && b.marker.dataset.count ? 25 : 20;
         if (dist>=gap) continue;
         const push=(gap-dist)*.22;
         a.x-=dx/dist*push; a.y-=dy/dist*push;
@@ -345,7 +467,8 @@ function positionMarkers(ctx,w,h) {
 function showTooltip(marker,label,items) {
   tooltip.replaceChildren(create("strong","",label));
   const list = create("ul");
-  for (const item of items.slice(0,3)) list.append(create("li","",item.title));
+  const ranked=[...items].sort((a,b)=>Number(Boolean(b.ai))-Number(Boolean(a.ai)) || Number(b.collection==="editorial")-Number(a.collection==="editorial"));
+  for (const item of ranked.slice(0,3)) list.append(create("li","",item.title));
   tooltip.append(list);
   if (items.length>3) tooltip.append(create("small","","+"+(items.length-3)+" na linha do tempo"));
   tooltip.hidden = false;
@@ -360,15 +483,18 @@ function changeProjection(value) {
   byId("view-world").setAttribute("aria-pressed",String(value==="map"));
   byId("view-globe").setAttribute("aria-pressed",String(value==="globe"));
   resetMap();
+  updateSpin();
 }
-function resetMap() { mapScale=1; pan=[0,0]; rotate=[8,-17]; hideTooltip(); queuePaint(); }
-function zoom(amount) { mapScale=Math.max(.85,Math.min(4,mapScale*amount)); hideTooltip(); queuePaint(); }
+function resetMap() { mapScale=1; pan=[0,0]; rotate=[8,-17]; spinSuspendedUntil=performance.now()+1000; hideTooltip(); queuePaint(); }
+function zoom(amount) { mapScale=Math.max(.85,Math.min(4,mapScale*amount)); spinSuspendedUntil=performance.now()+3500; hideTooltip(); queuePaint(); }
 function sourceDialog() {
   const body=byId("source-body");
   body.replaceChildren();
   body.append(create("p","","A cobertura reúne incidentes de divulgação pública. Ela depende das fontes consultadas e da disponibilidade de informações sobre cada caso."));
-  body.append(create("p","","As rotas ligam o vínculo geográfico atribuído ao país afetado. A ficha do caso identifica a fonte e a confiança da atribuição. Cada ponto representa um país ou território, com a sede da organização usada quando a localização do ataque é desconhecida."));
-  body.append(create("p","","As janelas de 24 e 72 horas usam a hora da divulgação quando publicada. Casos com data sem hora entram quando o dia inteiro cabe do lado inicial do recorte. A linha do tempo usa o primeiro relato ou a confirmação citada na ficha."));
+  body.append(create("p","","As rotas ligam o vínculo geográfico atribuído ao país afetado. As fichas identificam a fonte da atribuição e distinguem o alvo, a sede informada e a jurisdição da notificação. Uma campanha pode ter mais de um país afetado."));
+  body.append(create("p","","O histórico usa a data de divulgação registrada pela Universidade de Maryland. O Breach Census traz as notificações mais recentes de seus registros públicos, com forte cobertura dos Estados Unidos. O CiberMeridiano consulta esse feed ao abrir e enquanto o painel está ativo. A edição de novembro da base acadêmica cobre divulgações até outubro."));
+  body.append(create("p","","Casos com data sem hora entram em 24h ou 72h quando a data é posterior ao início da janela. As fichas mostram a data da ocorrência quando conhecida. Fontes diferentes podem registrar o mesmo caso com nomes e datas distintos."));
+  body.append(create("p","","A classificação de IA usa evidência explícita das fontes pesquisadas. Um agente pode executar ações sem direção humana para a intrusão, atuar sob direção humana ou apoiar apenas certas etapas. Uma suspeita recebe rótulo próprio."));
   body.append(create("h4","","Feeds consultados automaticamente"));
   const feeds=create("ul");
   for (const [name,url] of newsSources) {
@@ -388,7 +514,7 @@ function sourceDialog() {
   body.append(references,create("h4","","Mapa de detecções da Kaspersky"));
   body.append(create("p","","O mapa da Kaspersky mostra detecções registradas por seus produtos, incluindo malware, tráfego suspeito e ransomware."));
   body.append(publicLink("Abrir mapa mundial da Kaspersky","https://cybermap.kaspersky.com/br"),publicLink("Ver fontes das detecções","https://cybermap.kaspersky.com/en/subsystems"));
-  body.append(create("p","","Cartografia Natural Earth, distribuída por World Atlas."));
+  body.append(create("p","","Cartografia Natural Earth, distribuída por World Atlas. Códigos e pontos de referência dos países via mledoze/countries."),publicLink("Dados geográficos e licença","https://github.com/mledoze/countries"));
   byId("source-dialog").showModal();
 }
 function renderNews() {
@@ -411,9 +537,9 @@ function renderSignal() {
   const box=byId("signal-result");
   const anchor=new Date(date+"T12:00:00-03:00");
   const days=[-1,0,1].map(offset=>dayKey(new Date(+anchor+offset*dayMs)));
-  const events=incidentData.filter(item=>(!country || item.country===country) && days.includes(dayKey(item.measured)))
+  const events=incidentData.filter(item=>(!country || countryMatches(item,country)) && days.includes(dayKey(item.measured)))
     .sort((a,b)=>a.measured-b.measured);
-  box.replaceChildren(create("p","",note),publicLink(source,url),create("h4","","Divulgações na base do Atlas"));
+  box.replaceChildren(create("p","",note),publicLink(source,url),create("h4","","Divulgações no CiberMeridiano"));
   const counts=create("div","signal-days");
   for (const [index,day] of days.entries()) {
     const cell=create("div",index===1 ? "signal-day current" : "signal-day");
@@ -423,12 +549,13 @@ function renderSignal() {
   box.append(counts);
   if (!events.length) { box.append(create("p","","Nenhuma divulgação catalogada nessa janela.")); return; }
   const list=create("ul","signal-result-list");
-  for (const item of events) {
+  for (const item of events.slice(0,30)) {
     const li=create("li");
     li.append(document.createTextNode(itemDate(item)+" · "+countryName(item.country)+" · "),publicLink(item.title,item.url));
     list.append(li);
   }
   box.append(list);
+  if (events.length>30) box.append(create("p","","Exibindo 30 de "+counterFormat.format(events.length)+" registros."));
 }
 async function syncNews() {
   try {
@@ -438,7 +565,7 @@ async function syncNews() {
     state.news=news;
     state.feedStatuses=statuses;
     const current=statuses.some(feed=>feed.available);
-    byId("sync-label").textContent=current ? "Feeds atualizados" : "Feeds indisponíveis";
+    byId("sync-label").textContent=current ? "Manchetes atualizadas" : "Feeds indisponíveis";
     byId("sync-label").parentElement.dataset.live=String(current);
     if (byId("news-dialog").open) renderNews();
   } catch {
@@ -446,25 +573,85 @@ async function syncNews() {
     byId("sync-label").parentElement.dataset.live="false";
   }
 }
+function renderCoverage() {
+  const counts = new Map();
+  for (const item of state.visible) counts.set(item.collection,(counts.get(item.collection)||0)+1);
+  const sources=[...counts].map(([name,total])=>counterFormat.format(total)+" "+collections[name]);
+  const latest = censusStatus?.newest ? fullFormat.format(new Date(censusStatus.newest+"T12:00:00-03:00")) : "";
+  const censusNote=latest
+    ? "Breach Census "+(censusStatus.mode==="live" ? "consultado" : "em cache")+", último registro "+latest+"."
+    : historicalThrough ? "Atualizando notificações recentes…" : "Carregando bases de incidentes…";
+  byId("coverage-status").textContent = [sources.join(" · "),censusNote].filter(Boolean).join(". ");
+  const aiCases=state.visible.filter(item=>item.ai);
+  const links = new Set(aiCases.map(item=>item.origin).filter(Boolean));
+  const aiNote=byId("ai-origins");
+  aiNote.hidden=!state.ai || !aiCases.length;
+  aiNote.textContent=links.size
+    ? "Vínculos geográficos citados neste filtro: "+[...links].map(countryName).sort().join(", ")+". Para os demais casos, consulte a evidência na ficha."
+    : "Nenhum vínculo geográfico de autoria foi identificado neste filtro.";
+}
+async function getJson(path) {
+  const response=await fetch(path);
+  if (!response.ok) throw new Error("Fonte indisponível");
+  return response.json();
+}
+async function loadDatasets() {
+  const [history,snapshot]=await Promise.allSettled([getJson("./historico.json"),getJson("./recentes.json")]);
+  if (history.status==="fulfilled") {
+    for (const [code,position] of Object.entries(history.value.places)) {
+      if (!countries[code]) countries[code]=position;
+    }
+    historicalThrough=history.value.through;
+    university=parseRecords(history.value.entries);
+  }
+  if (snapshot.status==="fulfilled") {
+    censusSnapshot=parseRecords(snapshot.value.entries);
+    if (!censusStatus) censusStatus=snapshot.value;
+  }
+  rebuildIncidents();
+  render();
+  syncConfirmed();
+}
+async function syncConfirmed() {
+  try {
+    const payload=await getJson("./api/incidents");
+    const before=censusLive.map(item=>item.id).join(",");
+    const next=payload.mode==="live" ? parseRecords(payload.entries) : [];
+    if (payload.mode==="live") censusLive=next;
+    censusStatus=payload;
+    if (payload.mode==="live" && before!==next.map(item=>item.id).join(",")) {
+      rebuildIncidents();
+      render();
+    } else renderCoverage();
+  } catch {
+    if (censusStatus) censusStatus={...censusStatus,mode:"snapshot"};
+    renderCoverage();
+  }
+}
 function render() {
   const now=new Date(), from=cutoff(now,state.period);
   state.visible=findVisible(now);
-  if (!state.visible.some(item=>item.country===state.selected)) state.selected="";
-  byId("stat-count").textContent=state.visible.length;
-  byId("stat-countries").textContent=new Set(state.visible.map(item=>item.country).filter(Boolean)).size;
-  byId("stat-routes").textContent=new Set(state.visible.filter(item=>item.origin).map(item=>item.origin+item.country)).size;
+  if (state.selected && !state.visible.some(item=>countryMatches(item,state.selected))) state.selected="";
+  byId("stat-count").textContent=counterFormat.format(state.visible.length);
+  byId("stat-countries").textContent=counterFormat.format(new Set(state.visible.flatMap(item=>item.targets)).size);
+  byId("stat-routes").textContent=counterFormat.format(routePairs(state.visible).length);
+  byId("stat-ai").textContent=counterFormat.format(state.visible.filter(item=>item.ai).length);
   byId("date-range").textContent=fullFormat.format(from)+" a "+fullFormat.format(now);
+  renderCoverage();
   renderTimeline();
   buildMarkers();
 }
 function bind() {
   for (const [code,[name]] of Object.entries(types)) byId("category").append(new Option(name,code));
+  for (const [code,name] of Object.entries(aiRoles)) byId("ai-filter").append(new Option(name,code));
   for (const button of document.querySelectorAll("[data-window]")) button.addEventListener("click",()=>{
     state.period=button.dataset.window;
     for (const other of document.querySelectorAll("[data-window]")) other.setAttribute("aria-pressed",String(button===other));
     state.limit=30; render();
   });
   byId("category").addEventListener("change",event=>{state.category=event.target.value;state.limit=30;render();});
+  byId("ai-filter").addEventListener("change",event=>{state.ai=event.target.value;state.limit=30;render();});
+  byId("collection").addEventListener("change",event=>{state.collection=event.target.value;state.limit=30;render();});
   byId("search").addEventListener("input",event=>{state.query=event.target.value;state.limit=30;render();});
   byId("clear-country").addEventListener("click",()=>{state.selected="";state.limit=30;render();});
   byId("show-routes").addEventListener("change",event=>{state.showRoutes=event.target.checked;renderRoutes();});
@@ -473,6 +660,7 @@ function bind() {
   byId("map-reset").addEventListener("click",resetMap);
   byId("view-world").addEventListener("click",()=>changeProjection("map"));
   byId("view-globe").addEventListener("click",()=>changeProjection("globe"));
+  byId("map-spin").addEventListener("click",()=>{spinEnabled=!spinEnabled;updateSpin();});
   byId("sources-button").addEventListener("click",sourceDialog);
   byId("news-button").addEventListener("click",()=>{renderNews();byId("news-dialog").showModal();});
   pizzaObservations.forEach(([date],index)=>byId("signal-date").append(new Option(fullFormat.format(new Date(date+"T12:00:00-03:00")),index)));
@@ -496,7 +684,7 @@ function bind() {
     }
     queuePaint();
   });
-  canvas.addEventListener("lostpointercapture",()=>{drag=null;});
+  canvas.addEventListener("lostpointercapture",()=>{drag=null;spinSuspendedUntil=performance.now()+3500;});
   canvas.addEventListener("wheel",event=>{
     if (!event.ctrlKey) return;
     event.preventDefault();
@@ -505,9 +693,11 @@ function bind() {
   document.addEventListener("keydown",event=>{if (event.key==="Escape") hideTooltip();});
   document.addEventListener("visibilitychange",()=>{
     if (document.hidden) renderRoutes();
-    else { render(); syncNews(); }
+    else { render(); syncNews(); syncConfirmed(); }
+    updateSpin();
   });
-  reducedMotion.addEventListener("change",renderRoutes);
+  reducedMotion.addEventListener("change",()=>{spinEnabled=!reducedMotion.matches;updateSpin();renderRoutes();});
+  updateSpin();
   new ResizeObserver(queuePaint).observe(stage);
 }
 bind();
@@ -519,7 +709,10 @@ fetch("./world.json").then(response=>{
   land=topojson.feature(world,world.objects.land);
   borders=topojson.mesh(world,world.objects.countries,(a,b)=>a!==b);
   queuePaint();
+  updateSpin();
 }).catch(()=>{byId("map-heading").textContent="Mapa de incidentes · cartografia indisponível";});
 syncNews();
+loadDatasets();
 setInterval(syncNews,5*60*1000);
+setInterval(()=>{if (!document.hidden) syncConfirmed();},15*60*1000);
 setInterval(()=>{if (!document.hidden) render();},15*60*1000);

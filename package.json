@@ -1,1 +1,1 @@
-{"name":"atlas-ciber","private":true,"type":"module","scripts":{"build":"node build.mjs","preview":"node preview.mjs"}}
+{"name":"cibermeridiano","private":true,"type":"module","scripts":{"build":"node build.mjs","preview":"node preview.mjs"}}

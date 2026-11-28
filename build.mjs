@@ -2,7 +2,8 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 const assets = {};
 const paths = {
   "index.html":"text/html","style.css":"text/css","app.js":"text/javascript","data.js":"text/javascript",
-  "world.json":"application/json","vendor/d3-array.js":"text/javascript","vendor/d3-geo.js":"text/javascript",
+  "world.json":"application/json","historico.json":"application/json","recentes.json":"application/json",
+  "vendor/d3-array.js":"text/javascript","vendor/d3-geo.js":"text/javascript",
   "vendor/topojson.js":"text/javascript"
 };
 for (const [name,mime] of Object.entries(paths)) {

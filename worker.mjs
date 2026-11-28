@@ -8,6 +8,8 @@ const feeds = [
 const incidentHeadline = /\b(?:cyber[ -]?attack|ransomware|data breach|data leak|breach(?:ed|es)?|hacked|cyber incident|unauthori[sz]ed access|denial.of.service|ddos)\b|ciberataque|ataque (?:hacker|cibern[eé]tico)|vazamento|invadid[oa]s?|invas[ãa]o|roubo de dados/i;
 const genericHeadline = /\b(?:how to|what is|webinar|annual report|so far this year|best practices)\b/i;
 const xmlEntities = {amp:"&", lt:"<",gt:">",quot:'"',apos:"'",nbsp:" "};
+const censusFeed = "https://breachcensus.com/feed.xml";
+const censusMethod = "https://breachcensus.com/methodology";
 
 function plainText(value) {
   return value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,"$1").replace(/<[^>]+>/g,"")
@@ -37,6 +39,50 @@ export function readFeed(xml, name) {
     } catch { continue; }
   }
   return entries;
+}
+export function readCensus(xml) {
+  const entries=new Map();
+  for (const [item] of xml.matchAll(/<entry\b[^>]*>[\s\S]*?<\/entry>/gi)) {
+    const id=tag(item,"id");
+    const details=id.match(/^https:\/\/breachcensus\.com\/org\/[a-z0-9-]+#incident-(\d+)$/);
+    const title = tag(item,"title");
+    const jurisdiction = title.match(/^(.+):\s*([A-Z]{2})(?:-[A-Z0-9]{1,4})?\s+notice$/i);
+    const when=tag(item,"updated").slice(0,10);
+    if (!details || !/^\d{4}-\d\d-\d\d$/.test(when) || !Number.isFinite(Date.parse(when))) continue;
+    const org = (jurisdiction?.[1] || title).slice(0,180);
+    const country=jurisdiction?.[2]?.toUpperCase() || null;
+    if (!org) continue;
+    const count=tag(item,"summary").match(/\b([0-9][0-9,]*) records affected\b/i)?.[1];
+    const reported=count ? " O aviso indica "+count.replace(/,/g,".")+" registros afetados." : "";
+    entries.set(details[1],[
+      "census-"+details[1],when,country,"dados","Notificação de incidente · "+org,
+      "O Breach Census catalogou esta notificação com base em comunicação da organização, de um regulador ou registro judicial."+reported,
+      "Confirmado na fonte","Breach Census",id,null,null,"Metodologia do registro",censusMethod,
+      {collection:"census",org,geo:"jurisdiction"}
+    ]);
+  }
+  return [...entries.values()];
+}
+async function getCensus(request,ctx) {
+  const cache=globalThis.caches?.default;
+  const key=new Request(new URL("/api/incidents",request.url));
+  try {
+    const cached=await cache?.match(key);
+    if (cached) return cached;
+  } catch {}
+  try {
+    const upstream=await fetch(censusFeed,{headers:{Accept:"application/atom+xml, application/xml"},signal:AbortSignal.timeout(6000)});
+    if (!upstream.ok) throw new Error("Feed indisponível");
+    const xml=await upstream.text();
+    const entries=readCensus(xml);
+    if (!entries.length) throw new Error("Nenhum registro reconhecido");
+    const newest=entries.reduce((latest,row)=>row[1]>latest ? row[1] : latest,"");
+    const response=Response.json({entries,newest,mode:"live",checkedAt:new Date().toISOString()},{headers:{"Cache-Control":"public, max-age=3600"}});
+    if (cache && ctx) ctx.waitUntil(cache.put(key,response.clone()).catch(()=>{}));
+    return response;
+  } catch {
+    return new Response(ASSETS["/recentes.json"][0],{headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"public, max-age=120"}});
+  }
 }
 async function requestFeed(name,url) {
   try {
@@ -73,8 +119,8 @@ export default {
   async fetch(request,env,ctx) {
     const url = new URL(request.url);
     if (request.method!=="GET" && request.method!=="HEAD") return new Response("Método indisponível",{status:405,headers:{Allow:"GET, HEAD"}});
-    if (url.pathname==="/api/news") {
-      const response = await readNews(request,ctx);
+    if (url.pathname==="/api/news" || url.pathname==="/api/incidents") {
+      const response = url.pathname==="/api/news" ? await readNews(request,ctx) : await getCensus(request,ctx);
       return request.method === "HEAD" ? new Response(null, {headers:response.headers}) : response;
     }
     const asset=ASSETS[url.pathname === "/" ? "/index.html" : url.pathname];
