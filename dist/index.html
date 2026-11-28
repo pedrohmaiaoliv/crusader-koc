@@ -32,32 +32,28 @@
   <main class="wrap">
     <section aria-labelledby="page-heading" class="intro">
       <h1 id="page-heading">Radar global de <span>ciberataques</span></h1>
-      <div class="intro-description"><p>Explore divulgações de incidentes, países afetados e o papel da inteligência artificial.</p><nav class="section-nav" aria-label="Painéis"><a class="button trend-link" href="/tendencias">Tendências desde o ChatGPT</a><a class="button trend-link" href="/telemetria">Mapa Kaspersky</a></nav></div>
+      <div class="intro-description"><p>Acompanhe detecções ao vivo e consulte incidentes divulgados por data, país e uso de IA.</p><nav class="section-nav" aria-label="Painéis"><a class="button trend-link" href="/tendencias">Tendências desde o ChatGPT</a></nav></div>
     </section>
-    <section class="filters" aria-label="Filtros de incidentes">
-      <div class="periods" role="group" aria-label="Período de divulgação">
-        <button type="button" data-window="24" aria-pressed="false">24 horas</button>
-        <button type="button" data-window="72" aria-pressed="false">72 horas</button>
-        <button type="button" data-window="1m" aria-pressed="true">1 mês</button>
-        <button type="button" data-window="3m" aria-pressed="false">3 meses</button>
-        <button type="button" data-window="6m" aria-pressed="false">6 meses</button>
-      </div>
-      <div class="filter-actions">
-        <select id="category" aria-label="Tipo de incidente"><option value="">Todos os tipos</option></select>
-        <label class="ai-filter"><input type="checkbox" id="ai-filter"> Somente casos com IA</label>
-        <label class="search-box"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input type="search" id="search" placeholder="Buscar incidente" aria-label="Buscar por incidente, país ou organização"></label>
-      </div>
-    </section>
-    <section class="stats" aria-label="Resumo dos incidentes selecionados">
-      <article><div><span class="stat-icon panel-teal" aria-hidden="true">◎</span><h2>Registros no painel</h2></div><strong id="stat-count">…</strong></article>
-      <article><div><span class="stat-icon panel-blue" aria-hidden="true">◈</span><h2>Países e territórios</h2></div><strong id="stat-countries">…</strong></article>
-      <article><div><span class="stat-icon panel-amber" aria-hidden="true">⇢</span><h2>Rotas atribuídas</h2></div><strong id="stat-routes">…</strong></article>
-      <article><div><span class="stat-icon panel-purple" aria-hidden="true">✧</span><h2>Com uso de IA</h2></div><strong id="stat-ai">…</strong></article>
-    </section>
-    <div class="coverage"><p id="coverage-status" aria-live="polite">Carregando bases de incidentes…</p><div class="coverage-actions"><label class="cross-filter"><input type="checkbox" id="cross-filter"> Somente casos com fontes cruzadas</label><label><span class="sr-only">Base de dados</span><select id="collection"><option value="">Todas as bases</option><option value="editorial">Casos pesquisados</option><option value="umd">Universidade de Maryland</option><option value="census">Breach Census</option></select></label></div></div>
-    <p class="ai-origins" id="ai-origins" hidden></p>
     <div class="dashboard">
-      <section class="panel map-panel" aria-labelledby="map-heading">
+      <section class="panel map-column" aria-labelledby="radar-map-heading">
+        <div class="panel-header map-column-header">
+          <div><h2 id="radar-map-heading">Detecções ao vivo</h2><p id="radar-map-description">Telemetria dos produtos da Kaspersky</p></div>
+          <div class="view-switch" role="group" aria-label="Dados do mapa">
+            <button id="map-telemetry" type="button" aria-controls="telemetry-view" aria-pressed="true">Kaspersky</button>
+            <button id="map-incidents" type="button" aria-controls="case-map" aria-pressed="false">Mapa de incidentes</button>
+          </div>
+        </div>
+        <div id="telemetry-view" class="telemetry-panel">
+          <iframe title="Mapa interativo oficial da Kaspersky" src="https://cybermap.kaspersky.com/br/widget/dynamic/dark" referrerpolicy="no-referrer"></iframe>
+          <div class="map-footer">
+            <p>Contagem de detecções desde 00h UTC. Os filtros de data valem para os incidentes divulgados.</p>
+            <nav class="section-nav" aria-label="Referências da Kaspersky">
+              <a href="/telemetria">Ampliar mapa</a>
+              <a href="https://cybermap.kaspersky.com/en/subsystems" target="_blank" rel="noopener noreferrer">O que o mapa mede ↗</a>
+            </nav>
+          </div>
+        </div>
+        <div id="case-map" class="map-panel" hidden>
         <div class="panel-header"><div><h2 id="map-heading">Mapa de incidentes</h2><p>Pontos agrupados por país ou território</p></div><div class="view-switch" role="group" aria-label="Visualização do mapa"><button id="view-world" aria-pressed="false" type="button">Mapa</button><button id="view-globe" aria-pressed="true" type="button">Globo</button></div></div>
         <div id="map-stage" class="map-stage" data-projection="globe">
           <canvas id="map" aria-hidden="true"></canvas>
@@ -72,18 +68,50 @@
           </div>
         </div>
         <div class="map-footer"><div class="legend"><span><i class="legend-point"></i> Registros no país</span><span><i class="legend-ai"></i> Uso de IA</span><span><i class="legend-line"></i> Atribuição pública</span></div><label class="routes-toggle"><input id="show-routes" type="checkbox" checked> Mostrar rotas</label></div>
+        </div>
       </section>
       <section class="panel timeline-panel" aria-labelledby="timeline-heading">
-        <div class="panel-header"><div><h2 id="timeline-heading">Linha do tempo</h2><p>Da divulgação mais recente</p></div><span class="count-pill" id="timeline-count" aria-live="polite"></span></div>
+        <div class="panel-header"><div><h2 id="timeline-heading">Incidentes divulgados</h2><p>Da divulgação mais recente · Horários de Brasília</p></div></div>
+        <div class="incident-controls">
+          <div class="periods" role="group" aria-label="Período de divulgação">
+            <button type="button" data-window="24" aria-pressed="false">24 horas</button>
+            <button type="button" data-window="72" aria-pressed="false">72 horas</button>
+            <button type="button" data-window="1m" aria-pressed="true">1 mês</button>
+            <button type="button" data-window="3m" aria-pressed="false">3 meses</button>
+            <button type="button" data-window="6m" aria-pressed="false">6 meses</button>
+          </div>
+          <form id="date-filter" class="date-filter" aria-label="Intervalo de datas de divulgação" novalidate>
+            <label>De <input id="start-date" type="date" required aria-describedby="date-error"></label>
+            <label>Até <input id="end-date" type="date" required aria-describedby="date-error"></label>
+            <button class="button" type="submit">Aplicar datas</button>
+          </form>
+          <p id="date-error" class="date-error" role="alert" hidden></p>
+          <p id="date-range" class="active-range" aria-live="polite"></p>
+          <div class="filters" aria-label="Filtros de incidentes">
+            <label class="search-box"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input type="search" id="search" placeholder="Buscar incidente" aria-label="Buscar por incidente, país ou organização"></label>
+            <select id="category" aria-label="Tipo de incidente"><option value="">Todos os tipos</option></select>
+            <label><span class="sr-only">Base de dados</span><select id="collection"><option value="">Todas as bases</option><option value="editorial">Casos pesquisados</option><option value="umd">Universidade de Maryland</option><option value="census">Breach Census</option></select></label>
+            <label class="ai-filter"><input type="checkbox" id="ai-filter"> Somente casos com IA</label>
+            <label class="cross-filter"><input type="checkbox" id="cross-filter"> Somente casos com fontes cruzadas</label>
+          </div>
+          <dl class="stats" aria-label="Resumo dos incidentes selecionados">
+            <div><dt>Registros</dt><dd id="stat-count">…</dd></div>
+            <div><dt>Países e territórios</dt><dd id="stat-countries">…</dd></div>
+            <div><dt>Rotas atribuídas</dt><dd id="stat-routes">…</dd></div>
+            <div><dt>Com uso de IA</dt><dd id="stat-ai">…</dd></div>
+          </dl>
+          <p class="ai-origins" id="ai-origins" hidden></p>
+        </div>
         <div id="country-filter" class="country-filter" hidden><span id="selected-country"></span><button type="button" id="clear-country" aria-label="Limpar filtro de país">×</button></div>
-        <div id="timeline" class="timeline"></div>
+        <div id="timeline" class="timeline" tabindex="0" role="region" aria-label="Lista de incidentes"></div>
+        <p id="coverage-status" class="timeline-coverage" aria-live="polite">Carregando bases de incidentes…</p>
       </section>
     </div>
     <section class="panel signals-panel" aria-labelledby="signals-heading">
       <div><h2 id="signals-heading">Sinais indiretos</h2><p>Compare datas do índice da pizza do Pentágono com divulgações de incidentes.</p></div>
       <button class="button" id="signals-button" type="button">Comparar datas</button>
     </section>
-    <footer class="footer"><span>Horários em Brasília · Períodos pela data de divulgação</span><span id="date-range"></span></footer>
+    <footer class="footer"><span>Incidentes catalogados a partir de divulgações públicas</span></footer>
   </main>
   <dialog id="map-dialog" aria-labelledby="map-heading"></dialog>
   <dialog id="source-dialog" aria-labelledby="source-title"><div class="dialog-heading"><h2 id="source-title">Fontes e critérios</h2><form method="dialog"><button class="close" aria-label="Fechar">×</button></form></div><div id="source-body" class="dialog-body"></div></dialog>

@@ -142,7 +142,7 @@ export default {
     if (!Array.isArray(asset)) return new Response("Página não encontrada",{status:404});
     const [data,type]=asset;
     const body=request.method==="HEAD" ? null : data;
-    const framePolicy=page==="/telemetria.html" ? "; frame-src https://cybermap.kaspersky.com" : "";
+    const framePolicy=page==="/index.html" || page==="/telemetria.html" ? "; frame-src https://cybermap.kaspersky.com" : "";
     return new Response(body,{
       headers:{
         "Content-Type":type+"; charset=utf-8",
