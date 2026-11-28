@@ -11,6 +11,7 @@ from zipfile import ZipFile
 
 SOURCE = "https://dgi.umd.edu/research-impact/publications/cyber-events-database-home"
 NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+CHATGPT_RELEASE = date(2022, 11, 30)
 CATEGORIES = {
     "ransomware": "ransomware",
     "denial of service": "ddos",
@@ -37,7 +38,7 @@ def records(workbook):
                 record = {}
                 for cell in row:
                     column = cell.attrib["r"].rstrip("0123456789")
-                    if column not in {"A","C","D","I","M","N","V","X"}:
+                    if column not in {"A","B","C","D","I","M","N","V","X"}:
                         continue
                     value = cell.findtext(NS + "v")
                     if value is not None:
@@ -72,12 +73,54 @@ def public_link(url):
     except ValueError:
         return False
 
+def write_trends(output, through, totals, original, ledger_path):
+    ledger = json.loads(ledger_path.read_bytes())
+    ai_through = date.fromisoformat(ledger["updated"])
+    counts = Counter()
+    seen = set()
+    for entry in ledger["incidents"]:
+        if entry.get("confidence") != "CONFIRMED" or entry.get("id") in seen:
+            continue
+        month = entry.get("date", "")[:7]
+        if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month) or not "2023-01" <= month <= ai_through.isoformat()[:7]:
+            continue
+        counts[month] += 1
+        seen.add(entry.get("id"))
+
+    months = []
+    year, month = 2022, 12
+    last = max(through, ai_through).isoformat()[:7]
+    general_end = through.isoformat()[:7]
+    ledger_end = ai_through.isoformat()[:7]
+    while (key := f"{year}-{month:02}") <= last:
+        months.append([
+            key,
+            totals[key] if key <= general_end else None,
+            original[key] if key <= general_end else None,
+            counts[key] if "2023-01" <= key <= ledger_end else None,
+        ])
+        year, month = (year + 1, 1) if month == 12 else (year, month + 1)
+
+    result = {
+        "launch": CHATGPT_RELEASE.isoformat(),
+        "generalThrough": through.isoformat(),
+        "aiThrough": ai_through.isoformat(),
+        "months": months,
+    }
+    output.write_text(json.dumps(result, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+    comparison = max(row[0] for row in months if row[1] is not None and row[3] is not None)
+    print("Matched months through", comparison, {
+        year: [sum(row[ix] or 0 for row in months if row[0][:4] == str(year) and row[0][5:] <= comparison[5:]) for ix in (1,2,3)]
+        for year in range(2023, int(comparison[:4]) + 1)
+    })
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("workbook", type=Path)
     parser.add_argument("countries", type=Path)
     parser.add_argument("--since", type=date.fromisoformat, required=True)
     parser.add_argument("--through", type=date.fromisoformat, required=True)
+    parser.add_argument("--ai-ledger", type=Path)
     args = parser.parse_args()
     source_countries = json.loads(args.countries.read_bytes())
     codes = {item["cca3"]: item["cca2"] for item in source_countries}
@@ -87,12 +130,21 @@ def main():
     }
     entries = []
     subtypes = Counter()
+    totals, original = Counter(), Counter()
+    counted = set()
     for row in records(args.workbook):
-        when = excel_date(row.get("D"))
-        if not when or not args.since <= when <= args.through:
-            continue
         key = row.get("A", "")
         if not re.fullmatch(r"[A-Za-z0-9]{16}", key):
+            continue
+        occurred = excel_date(row.get("C"))
+        if occurred and CHATGPT_RELEASE < occurred <= args.through and key not in counted:
+            bucket = occurred.isoformat()[:7]
+            totals[bucket] += 1
+            if row.get("B") == "1":
+                original[bucket] += 1
+            counted.add(key)
+        when = excel_date(row.get("D"))
+        if not when or not args.since <= when <= args.through:
             continue
         org = " ".join(row.get("I", "").split())
         if not org or org in {"NA", "Undetermined", "Unknown"}:
@@ -102,7 +154,6 @@ def main():
             continue
         geo = codes.get(row.get("X"))
         measure = category(row)
-        occurred = excel_date(row.get("C"))
         subtypes[row.get("N")] += 1
         entries.append([
             "umd-" + key, when.isoformat(), geo, measure,
@@ -115,6 +166,8 @@ def main():
     dist = Path(__file__).resolve().parent.parent / "dist"
     payload = {"through": args.through.isoformat(), "places": places, "entries": entries}
     (dist / "historico.json").write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+    if args.ai_ledger:
+        write_trends(dist / "tendencias.json", args.through, totals, original, args.ai_ledger)
     print(len(entries), len({row[2] for row in entries} - {None}), Counter(row[1][:7] for row in entries))
     print(subtypes.most_common(15))
 

@@ -12,6 +12,7 @@
   <script defer src="./vendor/d3-geo.js"></script>
   <script defer src="./vendor/topojson.js"></script>
   <script defer src="./data.js"></script>
+  <script defer src="./earth.js"></script>
   <script defer src="./app.js"></script>
 </head>
 <body>
@@ -31,7 +32,7 @@
   <main class="wrap">
     <section aria-labelledby="page-heading" class="intro">
       <h1 id="page-heading">Radar global de <span>ciberataques</span></h1>
-      <p>Explore divulgações de incidentes, países afetados e o papel da inteligência artificial.</p>
+      <div class="intro-description"><p>Explore divulgações de incidentes, países afetados e o papel da inteligência artificial.</p><a class="button trend-link" href="/tendencias">Tendências desde o ChatGPT</a></div>
     </section>
     <section class="filters" aria-label="Filtros de incidentes">
       <div class="periods" role="group" aria-label="Período de divulgação">
@@ -43,7 +44,7 @@
       </div>
       <div class="filter-actions">
         <select id="category" aria-label="Tipo de incidente"><option value="">Todos os tipos</option></select>
-        <select id="ai-filter" aria-label="Papel da inteligência artificial"><option value="">Qualquer papel de IA</option><option value="documented">Somente casos com IA</option></select>
+        <label class="ai-filter"><input type="checkbox" id="ai-filter"> Somente casos com IA</label>
         <label class="search-box"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input type="search" id="search" placeholder="Buscar incidente" aria-label="Buscar por incidente, país ou organização"></label>
       </div>
     </section>
@@ -51,14 +52,14 @@
       <article><div><span class="stat-icon panel-teal" aria-hidden="true">◎</span><h2>Registros no painel</h2></div><strong id="stat-count">…</strong></article>
       <article><div><span class="stat-icon panel-blue" aria-hidden="true">◈</span><h2>Países e territórios</h2></div><strong id="stat-countries">…</strong></article>
       <article><div><span class="stat-icon panel-amber" aria-hidden="true">⇢</span><h2>Rotas atribuídas</h2></div><strong id="stat-routes">…</strong></article>
-      <article><div><span class="stat-icon panel-purple" aria-hidden="true">✧</span><h2>Com indicação de IA</h2></div><strong id="stat-ai">…</strong></article>
+      <article><div><span class="stat-icon panel-purple" aria-hidden="true">✧</span><h2>Com uso de IA</h2></div><strong id="stat-ai">…</strong></article>
     </section>
     <div class="coverage"><p id="coverage-status" aria-live="polite">Carregando bases de incidentes…</p><label><span class="sr-only">Base de dados</span><select id="collection"><option value="">Todas as bases</option><option value="editorial">Casos pesquisados</option><option value="umd">Universidade de Maryland</option><option value="census">Breach Census</option></select></label></div>
     <p class="ai-origins" id="ai-origins" hidden></p>
     <div class="dashboard">
       <section class="panel map-panel" aria-labelledby="map-heading">
         <div class="panel-header"><div><h2 id="map-heading">Mapa de incidentes</h2><p>Pontos agrupados por país ou território</p></div><div class="view-switch" role="group" aria-label="Visualização do mapa"><button id="view-world" aria-pressed="false" type="button">Mapa</button><button id="view-globe" aria-pressed="true" type="button">Globo</button></div></div>
-        <div id="map-stage" class="map-stage">
+        <div id="map-stage" class="map-stage" data-projection="globe">
           <canvas id="map" aria-hidden="true"></canvas>
           <div id="markers" class="markers" aria-label="Países com incidentes"></div>
           <div id="map-tooltip" class="map-tooltip" hidden></div>
@@ -67,9 +68,10 @@
             <button type="button" id="map-out" title="Afastar" aria-label="Afastar">−</button>
             <button type="button" id="map-reset" title="Recentrar" aria-label="Recentrar">⌖</button>
             <button type="button" id="map-spin" title="Pausar rotação" aria-label="Pausar rotação" aria-pressed="true">Ⅱ</button>
+            <button type="button" id="map-expand" title="Ampliar visualização" aria-label="Ampliar visualização" aria-expanded="false">⛶</button>
           </div>
         </div>
-        <div class="map-footer"><div class="legend"><span><i class="legend-point"></i> Registros no país</span><span><i class="legend-ai"></i> Indicação de IA</span><span><i class="legend-line"></i> Atribuição pública</span></div><label class="routes-toggle"><input id="show-routes" type="checkbox" checked> Mostrar rotas</label></div>
+        <div class="map-footer"><div class="legend"><span><i class="legend-point"></i> Registros no país</span><span><i class="legend-ai"></i> Uso de IA</span><span><i class="legend-line"></i> Atribuição pública</span></div><label class="routes-toggle"><input id="show-routes" type="checkbox" checked> Mostrar rotas</label></div>
       </section>
       <section class="panel timeline-panel" aria-labelledby="timeline-heading">
         <div class="panel-header"><div><h2 id="timeline-heading">Linha do tempo</h2><p>Da divulgação mais recente</p></div><span class="count-pill" id="timeline-count" aria-live="polite"></span></div>
@@ -83,6 +85,7 @@
     </section>
     <footer class="footer"><span>Horários em Brasília · Períodos pela data de divulgação</span><span id="date-range"></span></footer>
   </main>
+  <dialog id="map-dialog" aria-labelledby="map-heading"></dialog>
   <dialog id="source-dialog" aria-labelledby="source-title"><div class="dialog-heading"><h2 id="source-title">Fontes e critérios</h2><form method="dialog"><button class="close" aria-label="Fechar">×</button></form></div><div id="source-body" class="dialog-body"></div></dialog>
   <dialog id="news-dialog" aria-labelledby="news-title"><div class="dialog-heading"><h2 id="news-title">Notícias recentes</h2><form method="dialog"><button class="close" aria-label="Fechar">×</button></form></div><div id="news-body" class="dialog-body"></div></dialog>
   <dialog id="signals-dialog" aria-labelledby="signals-title">

@@ -115,6 +115,15 @@ async function readNews(request,ctx) {
   if (cache && ctx) ctx.waitUntil(cache.put(key,response.clone()).catch(()=>{}));
   return response;
 }
+
+function decodeAsset(data) {
+  if (typeof Uint8Array.fromBase64==="function") return Uint8Array.fromBase64(data);
+  const decoded=atob(data);
+  const bytes=new Uint8Array(decoded.length);
+  for (let i=0;i<bytes.length;i++) bytes[i]=decoded.charCodeAt(i);
+  return bytes;
+}
+
 export default {
   async fetch(request,env,ctx) {
     const url = new URL(request.url);
@@ -123,13 +132,15 @@ export default {
       const response = url.pathname==="/api/news" ? await readNews(request,ctx) : await getCensus(request,ctx);
       return request.method === "HEAD" ? new Response(null, {headers:response.headers}) : response;
     }
-    const asset=ASSETS[url.pathname === "/" ? "/index.html" : url.pathname];
+    const pathname=url.pathname.replace(/\/$/,"");
+    const asset=ASSETS[pathname==="" ? "/index.html" : pathname==="/tendencias" ? "/tendencias.html" : pathname];
     if (!Array.isArray(asset)) return new Response("Página não encontrada",{status:404});
-    const [data,type]=asset;
-    return new Response(request.method==="HEAD" ? null : data,{
+    const [data,type,binary]=asset;
+    const body=request.method==="HEAD" ? null : binary ? decodeAsset(data) : data;
+    return new Response(body,{
       headers:{
-        "Content-Type": type+"; charset=utf-8",
-        "Cache-Control":"no-cache",
+        "Content-Type": binary ? type : type+"; charset=utf-8",
+        "Cache-Control":binary ? "public, max-age=86400" : "no-cache",
         "X-Content-Type-Options":"nosniff",
         "Referrer-Policy":"no-referrer",
         "Content-Security-Policy":"default-src 'self'; style-src 'self'; img-src 'self' data:; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"

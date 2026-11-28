@@ -75,7 +75,8 @@ const parseRecords = rows => rows.map(([id,when,country,type,title,description,s
 const editorial = parseRecords(window.MERIDIANO_DATA);
 let university = [], censusSnapshot = [], censusLive = [], incidentData = editorial;
 let historicalThrough = "", censusStatus = null;
-const state = {period:"1m", category:"", ai:"", collection:"", query:"", selected:"", showRoutes:true, visible:[], projection:"globe", limit:30, news:[], feedStatuses:[]};
+const state = {period:"1m", category:"", ai:false, collection:"", query:"", selected:"", showRoutes:true, visible:[], projection:"globe", limit:30, news:[], feedStatuses:[]};
+const usesAI = item => Boolean(item.ai && item.ai !== "suspeito");
 const countryMatches = (item,code) => item.targets.includes(code);
 const targetLabel = item => item.targets.map(countryName).join(", ") || "Local não determinado";
 const compact = value => normalize(value || "").replace(/[^a-z0-9]+/g," ").trim();
@@ -175,7 +176,7 @@ function findVisible(now) {
   const matches = incidentData.filter(item => {
     if (!inPeriod(item,from,now) || (state.category && item.type !== state.category)) return false;
     if (state.collection && state.collection!==item.collection) return false;
-    if (state.ai && (state.ai==="documented" ? !item.ai : state.ai!==item.ai)) return false;
+    if (state.ai && !usesAI(item)) return false;
     if (!q) return true;
     return normalize([item.title,item.description,item.source,item.status,types[item.type][0],targetLabel(item),countryName(item.origin),aiRoles[item.ai]].join(" ")).includes(q);
   });
@@ -231,7 +232,7 @@ function renderTimeline(resetScroll = true) {
     date.dateTime = item.when;
     meta.append(create("span","",types[item.type][0]),date);
     const caption=create("span","event-caption",targetLabel(item)+" · "+item.source+(item.origin ? " · Atribuição" : ""));
-    if (item.ai) caption.append(create("span","ai-tag"," · "+aiRoles[item.ai]));
+    if (item.ai) caption.append(create("span","ai-tag",usesAI(item) ? " · Uso de IA" : " · Indício de IA"));
     button.append(meta,create("span","event-title",item.title),caption);
     button.addEventListener("click",() => incidentDetail(item));
     timeline.append(button);
@@ -248,15 +249,23 @@ const stage = byId("map-stage");
 const canvas = byId("map");
 const markerLayer = byId("markers");
 const tooltip = byId("map-tooltip");
+const mapDialog = byId("map-dialog");
+const mapPanel = stage.closest(".map-panel");
+const mapSlot = document.createComment("map panel");
+mapPanel.before(mapSlot);
 const routeCanvas = document.createElement("canvas");
 routeCanvas.className = "route-canvas";
 routeCanvas.setAttribute("aria-hidden","true");
 canvas.after(routeCanvas);
 let land, borders, projection, mapSize = [0,0], mapScale = 1, drag, points = new Map();
-let pan = [0,0], rotate = [8,-17], frame = 0, routeFrame = 0;
+const initialRotation = [29,-16];
+let pan = [0,0], rotate = [...initialRotation], frame = 0, routeFrame = 0;
+let tooltipMarker, tooltipTimer;
+let routeRecords, routeGeometry = [];
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 let spinEnabled = !reducedMotion.matches;
 let spinFrame=0, spinClock=0, spinSuspendedUntil=0;
+const drawSurface = loadEarthTexture(queuePaint);
 
 function displayPoint(lonLat) {
   if (state.projection === "globe") {
@@ -270,6 +279,32 @@ function pathShape(context, feature, fill, stroke, width = 1) {
   d3.geoPath(projection,context)(feature);
   if (fill) { context.fillStyle = fill; context.fill(); }
   if (stroke) { context.strokeStyle = stroke; context.lineWidth = width; context.stroke(); }
+}
+function paintGlobe(context,sphere) {
+  const center = projection.translate();
+  const radius = projection.scale();
+  const [x,y] = center;
+  const halo = context.createRadialGradient(x,y,radius*.91,x,y,radius*1.14);
+  halo.addColorStop(0,"#3eaac800");
+  halo.addColorStop(.37,"#59b9e271");
+  halo.addColorStop(.65,"#3ba5d32a");
+  halo.addColorStop(1,"#347ea600");
+  context.fillStyle=halo;
+  context.fillRect(x-radius*1.15,y-radius*1.15,radius*2.3,radius*2.3);
+
+  if (!drawSurface(context,center,radius,rotate)) {
+    const ocean=context.createRadialGradient(x-radius*.32,y-radius*.34,0,x,y,radius);
+    ocean.addColorStop(0,"#2e5d73");
+    ocean.addColorStop(.65,"#14374f");
+    ocean.addColorStop(1,"#081a34");
+    pathShape(context,sphere,ocean,null);
+    if (land) pathShape(context,land,"#325d6c","#73a8b18c",.7);
+  } else if (land) {
+    pathShape(context,land,null,"#a7ebea66",.66);
+  }
+  pathShape(context,d3.geoGraticule().step([30,30])(),null,"#b7def522",.7);
+  if (borders) pathShape(context,borders,null,"#b3ecf550",.68);
+  pathShape(context,sphere,null,"#83d8fa99",1.05);
 }
 function paintMap() {
   frame = 0;
@@ -286,23 +321,27 @@ function paintMap() {
   ctx.clearRect(0,0,width,height);
   const sphere = {type:"Sphere"};
   projection = state.projection === "globe"
-    ? d3.geoOrthographic().rotate(rotate).scale(Math.min(width,height)*.445*mapScale).translate([width/2,height/2]).precision(.4)
+    ? d3.geoOrthographic().rotate(rotate).scale(Math.min(width,height)*.455*mapScale).translate([width/2,height/2]).precision(.5)
     : d3.geoNaturalEarth1().fitExtent([[13,17],[width-13,height-17]],sphere).precision(.45);
   if (state.projection === "map") {
     const natural = projection.translate();
     projection.translate([natural[0]+pan[0],natural[1]+pan[1]]).scale(projection.scale()*mapScale);
   }
   mapSize = [width,height];
-  const ocean = ctx.createRadialGradient(width*.48,height*.44,10,width*.48,height*.47,Math.max(width,height)*.62);
-  ocean.addColorStop(0,"#142b37");
-  ocean.addColorStop(1,"#0a161f");
-  ctx.fillStyle = "#0a141d";
-  ctx.fillRect(0,0,width,height);
-  pathShape(ctx,sphere,ocean,"#29414b");
-  pathShape(ctx,d3.geoGraticule().step([20,20])(),null,"#24404e",.55);
-  if (land) {
-    pathShape(ctx,land,"#233e4a","#3b5965",.62);
-    if (borders) pathShape(ctx,borders,null,"#395663",.62);
+  if (state.projection==="globe") {
+    paintGlobe(ctx,sphere);
+  } else {
+    const ocean = ctx.createRadialGradient(width*.48,height*.44,10,width*.48,height*.47,Math.max(width,height)*.62);
+    ocean.addColorStop(0,"#142b37");
+    ocean.addColorStop(1,"#0a161f");
+    ctx.fillStyle = "#0a141d";
+    ctx.fillRect(0,0,width,height);
+    pathShape(ctx,sphere,ocean,"#29414b");
+    pathShape(ctx,d3.geoGraticule().step([20,20])(),null,"#24404e",.55);
+    if (land) {
+      pathShape(ctx,land,"#233e4a","#3b5965",.62);
+      if (borders) pathShape(ctx,borders,null,"#395663",.62);
+    }
   }
   positionMarkers(ctx,width,height);
   renderRoutes();
@@ -315,7 +354,7 @@ function tickSpin(time) {
   if (!spinEnabled || state.projection!=="globe" || document.hidden || !land) return;
   if (time-spinClock>=32) {
     if (spinClock && !drag && tooltip.hidden && time>=spinSuspendedUntil) {
-      const advance=Math.min(time-spinClock,90)*.0018;
+      const advance=Math.min(time-spinClock,120)*.006;
       rotate=[(rotate[0]+advance+180)%360-180,rotate[1]];
       queuePaint();
     }
@@ -345,19 +384,22 @@ function renderRoutes() {
   ctx.setTransform(factor,0,0,factor,0,0);
   ctx.clearRect(0,0,w,h);
   if (!state.showRoutes || !projection || document.hidden) return;
-  const routes = routePairs(state.visible);
-  if (!routes.length) return;
-  const geometry = routes.map(({origin,target}) => {
-    const a = countries[origin].slice(0,2), b = countries[target].slice(0,2);
-    const interpolate = d3.geoInterpolate(a,b);
-    return {interpolate,a,feature:{type:"LineString",coordinates:Array.from({length:41},(_,k)=>interpolate(k/40))}};
-  });
+  if (routeRecords!==state.visible) {
+    routeRecords=state.visible;
+    routeGeometry=routePairs(routeRecords).map(({origin,target}) => {
+      const a=countries[origin].slice(0,2), b=countries[target].slice(0,2);
+      const interpolate=d3.geoInterpolate(a,b);
+      return {interpolate,a,feature:{type:"LineString",coordinates:Array.from({length:41},(_,k)=>interpolate(k/40))}};
+    });
+  }
+  if (!routeGeometry.length) return;
   function render(t) {
     routeFrame = 0;
     ctx.clearRect(0,0,w,h);
-    for (const {a,feature,interpolate} of geometry) {
-      ctx.setLineDash([5,5]);
-      pathShape(ctx,feature,null,"#ffc484bb",1.5);
+    for (const {a,feature,interpolate} of routeGeometry) {
+      pathShape(ctx,feature,null,"#e9873742",3.8);
+      ctx.setLineDash([4,5]);
+      pathShape(ctx,feature,null,"#ffcb8de0",1.4);
       ctx.setLineDash([]);
       const origin = displayPoint(a);
       if (origin) {
@@ -409,12 +451,18 @@ function buildMarkers() {
     marker.classList.toggle("active",state.selected===code);
     if (items.length > 1) marker.dataset.count = items.length;
     if (items.length >= 100) marker.dataset.countLong = "";
-    if (items.some(item=>item.ai)) marker.dataset.ai = "";
+    if (items.some(usesAI)) marker.dataset.ai = "";
     marker.append(create("span","",items.length>1 ? counterFormat.format(items.length) : ""));
-    marker.addEventListener("pointerenter",() => showTooltip(marker,label,items));
-    marker.addEventListener("pointerleave",() => { if (document.activeElement !== marker) hideTooltip(); });
-    marker.addEventListener("focus",() => showTooltip(marker,label,items));
-    marker.addEventListener("blur",hideTooltip);
+    marker.addEventListener("pointermove",event => {
+      if (event.pointerType!=="touch" && tooltipMarker!==marker) showTooltip(marker,label,items);
+    });
+    marker.addEventListener("pointerleave",() => {
+      if (tooltipMarker===marker && !marker.matches(":focus-visible")) hideTooltip();
+    });
+    marker.addEventListener("focus",() => {
+      if (marker.matches(":focus-visible")) showTooltip(marker,label,items);
+    });
+    marker.addEventListener("blur",() => { if (tooltipMarker===marker) hideTooltip(); });
     marker.addEventListener("click",() => {
       state.selected = state.selected === code ? "" : code;
       state.limit = 30;
@@ -422,7 +470,7 @@ function buildMarkers() {
         btn.classList.toggle("active",other===state.selected);
         btn.setAttribute("aria-pressed",String(other===state.selected));
       }
-      showTooltip(marker,label,items);
+      showTooltip(marker,label,items,true);
       renderTimeline();
     });
     markerLayer.append(marker);
@@ -464,10 +512,12 @@ function positionMarkers(ctx,w,h) {
     }
   }
 }
-function showTooltip(marker,label,items) {
+function showTooltip(marker,label,items,dismiss=false) {
+  clearTimeout(tooltipTimer);
+  tooltipMarker=marker;
   tooltip.replaceChildren(create("strong","",label));
   const list = create("ul");
-  const ranked=[...items].sort((a,b)=>Number(Boolean(b.ai))-Number(Boolean(a.ai)) || Number(b.collection==="editorial")-Number(a.collection==="editorial"));
+  const ranked=[...items].sort((a,b)=>Number(usesAI(b))-Number(usesAI(a)) || Number(b.collection==="editorial")-Number(a.collection==="editorial"));
   for (const item of ranked.slice(0,3)) list.append(create("li","",item.title));
   tooltip.append(list);
   if (items.length>3) tooltip.append(create("small","","+"+(items.length-3)+" na linha do tempo"));
@@ -476,17 +526,34 @@ function showTooltip(marker,label,items) {
   tooltip.style.left=Math.max(8,Math.min(stageBox.width-tooltip.offsetWidth-8,markerBox.left-stageBox.left+24))+"px";
   const y=markerBox.top-stageBox.top;
   tooltip.style.top=Math.max(8,y+tooltip.offsetHeight+10>stageBox.height ? y-tooltip.offsetHeight-7 : y+10)+"px";
+  if (dismiss) tooltipTimer=setTimeout(hideTooltip,2600);
 }
-function hideTooltip() { tooltip.hidden = true; }
+function hideTooltip() { clearTimeout(tooltipTimer); tooltipMarker=null; tooltip.hidden=true; }
 function changeProjection(value) {
   state.projection = value;
+  stage.dataset.projection=value;
   byId("view-world").setAttribute("aria-pressed",String(value==="map"));
   byId("view-globe").setAttribute("aria-pressed",String(value==="globe"));
   resetMap();
   updateSpin();
 }
-function resetMap() { mapScale=1; pan=[0,0]; rotate=[8,-17]; spinSuspendedUntil=performance.now()+1000; hideTooltip(); queuePaint(); }
+function resetMap() { mapScale=1; pan=[0,0]; rotate=[...initialRotation]; spinSuspendedUntil=performance.now()+700; hideTooltip(); queuePaint(); }
 function zoom(amount) { mapScale=Math.max(.85,Math.min(4,mapScale*amount)); spinSuspendedUntil=performance.now()+3500; hideTooltip(); queuePaint(); }
+function setMapExpanded(expanded) {
+  const button=byId("map-expand");
+  const label=expanded ? "Voltar ao painel" : "Ampliar visualização";
+  button.title=label;
+  button.setAttribute("aria-label",label);
+  button.setAttribute("aria-expanded",String(expanded));
+  button.textContent=expanded ? "×" : "⛶";
+  hideTooltip();
+  if (expanded) {
+    mapDialog.append(mapPanel);
+    mapDialog.showModal();
+  } else mapSlot.after(mapPanel);
+  button.focus({preventScroll:true});
+  queuePaint();
+}
 function sourceDialog() {
   const body=byId("source-body");
   body.replaceChildren();
@@ -494,7 +561,7 @@ function sourceDialog() {
   body.append(create("p","","As rotas ligam o vínculo geográfico atribuído ao país afetado. As fichas identificam a fonte da atribuição e distinguem o alvo, a sede informada e a jurisdição da notificação. Uma campanha pode ter mais de um país afetado."));
   body.append(create("p","","O histórico usa a data de divulgação registrada pela Universidade de Maryland. O Breach Census traz as notificações mais recentes de seus registros públicos, com forte cobertura dos Estados Unidos. O CiberMeridiano consulta esse feed ao abrir e enquanto o painel está ativo. A edição de novembro da base acadêmica cobre divulgações até outubro."));
   body.append(create("p","","Casos com data sem hora entram em 24h ou 72h quando a data é posterior ao início da janela. As fichas mostram a data da ocorrência quando conhecida. Fontes diferentes podem registrar o mesmo caso com nomes e datas distintos."));
-  body.append(create("p","","A classificação de IA usa evidência explícita das fontes pesquisadas. Um agente pode executar ações sem direção humana para a intrusão, atuar sob direção humana ou apoiar apenas certas etapas. Uma suspeita recebe rótulo próprio."));
+  body.append(create("p","","O filtro de IA inclui uso de IA relatado pela fonte em qualquer etapa. Casos com participação apenas suspeita aparecem na lista geral e indicam a incerteza na ficha."));
   body.append(create("h4","","Feeds consultados automaticamente"));
   const feeds=create("ul");
   for (const [name,url] of newsSources) {
@@ -515,6 +582,7 @@ function sourceDialog() {
   body.append(create("p","","O mapa da Kaspersky mostra detecções registradas por seus produtos, incluindo malware, tráfego suspeito e ransomware."));
   body.append(publicLink("Abrir mapa mundial da Kaspersky","https://cybermap.kaspersky.com/br"),publicLink("Ver fontes das detecções","https://cybermap.kaspersky.com/en/subsystems"));
   body.append(create("p","","Cartografia Natural Earth, distribuída por World Atlas. Códigos e pontos de referência dos países via mledoze/countries."),publicLink("Dados geográficos e licença","https://github.com/mledoze/countries"));
+  body.append(publicLink("Textura Blue Marble · NASA/Goddard Space Flight Center, Reto Stöckli e Robert Simmon","https://science.nasa.gov/earth/earth-observatory/the-blue-marble-2181/"));
   byId("source-dialog").showModal();
 }
 function renderNews() {
@@ -582,7 +650,7 @@ function renderCoverage() {
     ? "Breach Census "+(censusStatus.mode==="live" ? "consultado" : "em cache")+", último registro "+latest+"."
     : historicalThrough ? "Atualizando notificações recentes…" : "Carregando bases de incidentes…";
   byId("coverage-status").textContent = [sources.join(" · "),censusNote].filter(Boolean).join(". ");
-  const aiCases=state.visible.filter(item=>item.ai);
+  const aiCases=state.visible.filter(usesAI);
   const links = new Set(aiCases.map(item=>item.origin).filter(Boolean));
   const aiNote=byId("ai-origins");
   aiNote.hidden=!state.ai || !aiCases.length;
@@ -635,7 +703,7 @@ function render() {
   byId("stat-count").textContent=counterFormat.format(state.visible.length);
   byId("stat-countries").textContent=counterFormat.format(new Set(state.visible.flatMap(item=>item.targets)).size);
   byId("stat-routes").textContent=counterFormat.format(routePairs(state.visible).length);
-  byId("stat-ai").textContent=counterFormat.format(state.visible.filter(item=>item.ai).length);
+  byId("stat-ai").textContent=counterFormat.format(state.visible.filter(usesAI).length);
   byId("date-range").textContent=fullFormat.format(from)+" a "+fullFormat.format(now);
   renderCoverage();
   renderTimeline();
@@ -643,14 +711,13 @@ function render() {
 }
 function bind() {
   for (const [code,[name]] of Object.entries(types)) byId("category").append(new Option(name,code));
-  for (const [code,name] of Object.entries(aiRoles)) byId("ai-filter").append(new Option(name,code));
   for (const button of document.querySelectorAll("[data-window]")) button.addEventListener("click",()=>{
     state.period=button.dataset.window;
     for (const other of document.querySelectorAll("[data-window]")) other.setAttribute("aria-pressed",String(button===other));
     state.limit=30; render();
   });
   byId("category").addEventListener("change",event=>{state.category=event.target.value;state.limit=30;render();});
-  byId("ai-filter").addEventListener("change",event=>{state.ai=event.target.value;state.limit=30;render();});
+  byId("ai-filter").addEventListener("change",event=>{state.ai=event.target.checked;state.limit=30;render();});
   byId("collection").addEventListener("change",event=>{state.collection=event.target.value;state.limit=30;render();});
   byId("search").addEventListener("input",event=>{state.query=event.target.value;state.limit=30;render();});
   byId("clear-country").addEventListener("click",()=>{state.selected="";state.limit=30;render();});
@@ -661,6 +728,8 @@ function bind() {
   byId("view-world").addEventListener("click",()=>changeProjection("map"));
   byId("view-globe").addEventListener("click",()=>changeProjection("globe"));
   byId("map-spin").addEventListener("click",()=>{spinEnabled=!spinEnabled;updateSpin();});
+  byId("map-expand").addEventListener("click",()=>{if (mapDialog.open) mapDialog.close(); else setMapExpanded(true);});
+  mapDialog.addEventListener("close",()=>setMapExpanded(false));
   byId("sources-button").addEventListener("click",sourceDialog);
   byId("news-button").addEventListener("click",()=>{renderNews();byId("news-dialog").showModal();});
   pizzaObservations.forEach(([date],index)=>byId("signal-date").append(new Option(fullFormat.format(new Date(date+"T12:00:00-03:00")),index)));

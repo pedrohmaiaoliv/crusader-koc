@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1119">
+  <meta name="description" content="Compare a evolução dos registros de ciberataques e dos casos com uso confirmado de IA desde o lançamento do ChatGPT.">
+  <title>Tendências · CiberMeridiano</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/tendencias.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap top-inner">
+      <a class="brand" href="/" aria-label="CiberMeridiano, início">
+        <span class="brand-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12L19 5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg></span>
+        <span>CIBER<span class="brand-accent">MERIDIANO</span></span>
+      </a>
+      <nav class="section-nav" aria-label="Painéis"><a class="button" href="/">Mapa de incidentes</a><a class="button" href="/tendencias" aria-current="page">Tendências</a></nav>
+    </div>
+  </header>
+  <main class="wrap trend-main">
+    <section class="intro" aria-labelledby="trend-title">
+      <h1 id="trend-title">Ciberataques <span>desde o ChatGPT</span></h1>
+      <p>Lançamento público em <time datetime="2022-11-30">30 de novembro de 2022</time>. Séries de registros gerais e de casos com uso de IA confirmado.</p>
+    </section>
+    <div class="trend-controls">
+      <div class="periods" role="group" aria-label="Escala de tempo">
+        <button type="button" id="mode-year" aria-pressed="true">Ano a ano</button>
+        <button type="button" id="mode-month" aria-pressed="false">Mês a mês</button>
+      </div>
+      <label class="trend-method"><input type="checkbox" id="original-method"> Comparar pelo método original de Maryland</label>
+    </div>
+    <p id="trend-period" class="trend-period" aria-live="polite">Carregando séries históricas…</p>
+    <div class="trend-grid" id="trend-figures">
+      <section class="panel trend-card" id="general-card" aria-labelledby="general-title">
+        <div class="panel-header">
+          <div><h2 id="general-title">Incidentes cibernéticos registrados</h2><p>Cyber Events Database · Universidade de Maryland</p></div>
+        </div>
+        <div class="trend-content" data-series="general"></div>
+      </section>
+      <section class="panel trend-card trend-ai" id="ai-card" aria-labelledby="ai-title">
+        <div class="panel-header">
+          <div><h2 id="ai-title">Casos com uso de IA confirmado</h2><p>AI Hacking Incidents · Unsupervised Learning</p></div>
+        </div>
+        <div class="trend-content" data-series="ai"></div>
+      </section>
+    </div>
+    <section class="panel trend-notes" aria-labelledby="reading-title">
+      <h2 id="reading-title">Como interpretar a comparação</h2>
+      <p>São duas bases independentes, com critérios e cobertura próprios. As diferenças medem a evolução dos registros publicados. Estimar o efeito do lançamento do ChatGPT exigiria um estudo separado.</p>
+      <p>A Universidade de Maryland ampliou a coleta em janeiro de 2025 com o GDELT. A opção de método original usa os registros marcados com <code>original_method</code>. A série conta cada evento no mês de ocorrência informado.</p>
+      <p>O catálogo de IA conta casos e campanhas no mês informado pela fonte, com o grau <strong>Confirmed</strong>. O catálogo começa em janeiro de 2023 e a cobertura das duas bases termina em datas diferentes.</p>
+      <div class="trend-sources">
+        <a href="https://openai.com/index/chatgpt/" target="_blank" rel="noopener noreferrer">Lançamento do ChatGPT</a>
+        <a href="https://dgi.umd.edu/research-impact/publications/cyber-events-database-home" target="_blank" rel="noopener noreferrer">Dados de Maryland</a>
+        <a href="https://hackingincidents.ai/method/" target="_blank" rel="noopener noreferrer">Critérios do catálogo de IA</a>
+      </div>
+    </section>
+    <details class="panel trend-details">
+      <summary>Ver números mês a mês</summary>
+      <div class="trend-table-wrap">
+        <table class="trend-table">
+          <thead><tr><th scope="col">Mês</th><th scope="col">Maryland</th><th scope="col">Método original</th><th scope="col">Uso de IA confirmado</th></tr></thead>
+          <tbody id="trend-table"></tbody>
+        </table>
+      </div>
+    </details>
+  </main>
+</body>
+</html>
