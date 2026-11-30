@@ -3,150 +3,308 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101210">
+  <meta name="theme-color" content="#06090f">
   <meta name="description" content="Explore incidentes cibernéticos de divulgação pública por data, país, tipo e fonte.">
-  <title>CiberMeridiano · Radar de incidentes</title>
+  <title>Crusader: Kingdom of Cyber · Radar global de ameaças</title>
   <link rel="stylesheet" href="./style.css">
   <script defer src="./vendor/d3-array.js"></script>
   <script defer src="./vendor/d3-geo.js"></script>
   <script defer src="./vendor/topojson.js"></script>
+  <script defer src="./geo-ref.js"></script>
   <script defer src="./data.js"></script>
+  <script defer src="./historical-milestones.js"></script>
   <script defer src="./cross-checks.js"></script>
   <script defer src="./osint-data.js"></script>
-  <script defer src="./pizza-data.js"></script>
-  <script defer src="./app.js"></script>
+  <script type="module" src="./app.js"></script>
 </head>
 <body>
   <header class="topbar">
     <div class="wrap top-inner">
-      <a class="brand" href="./" aria-label="CiberMeridiano, início">
+      <a class="brand" href="./" aria-label="Crusader: Kingdom of Cyber, início">
         <span class="brand-icon" aria-hidden="true"></span>
-        <span>Ciber<span class="brand-accent">Meridiano</span></span>
+        <span class="brand-wordmark">Crusader<small>KINGDOM OF CYBER</small></span>
       </a>
-      <nav class="section-nav mast-nav" aria-label="Painéis"><a class="button" href="/" aria-current="page">Radar</a><a class="button" href="/tendencias">Tendências</a><a class="button" href="/osint">Documentos OSINT</a></nav>
+      <nav class="section-nav mast-nav" aria-label="Painéis">
+        <a class="button" href="/" aria-current="page">Radar</a>
+        <a class="button" href="/tendencias">Era da IA</a>
+        <a class="button" href="/osint">Documentos OSINT</a>
+      </nav>
       <div class="top-actions">
-        <button class="button" id="news-button" type="button">Notícias recentes</button>
-        <button class="button" id="sources-button" type="button">Fontes e critérios</button>
+        <button class="button button-about" id="about-button" type="button">ℹ️ Sobre o site</button>
+        <button class="button" id="news-button" type="button">Notícias (43)</button>
+        <button class="button" id="sources-button" type="button">Fontes</button>
       </div>
     </div>
   </header>
   <main class="wrap">
     <section aria-labelledby="page-heading" class="intro radar-intro">
-      <div><h1 id="page-heading">Radar global de <span>ciberataques</span></h1>
-        <p>Detecções ao vivo, incidentes divulgados e os documentos por trás dos casos.</p></div>
-      <span class="live-status"><span class="status-light"></span><span id="sync-label">Consultando fontes</span></span>
+      <div>
+        <h1 id="page-heading">Radar global de <span>ciberataques</span></h1>
+        <p>Observatório multi-fonte de incidentes divulgados, vulnerabilidades exploradas, ransomware e operações com IA.</p>
+      </div>
+      <div class="status-cluster">
+        <span class="live-status"><span class="status-light"></span><span id="sync-label">Consultando fontes…</span></span>
+        <button class="button button-sm" id="refresh-now" type="button" title="Forçar atualização das fontes agora">↻ Atualizar</button>
+      </div>
     </section>
+
+    <section id="brazil-alert" class="brazil-alert" aria-live="polite" hidden>
+      <div class="brazil-alert-head">
+        <span class="brazil-pulse" aria-hidden="true"></span>
+        <strong id="brazil-alert-title">ALERTA BRASIL</strong>
+        <span id="brazil-alert-summary" class="brazil-alert-summary"></span>
+      </div>
+      <div id="brazil-alert-latest" class="brazil-alert-latest"></div>
+      <div class="brazil-alert-actions">
+        <button class="button button-sm button-alert" id="brazil-focus-btn" type="button">Filtrar Brasil no Radar</button>
+        <button class="button button-sm" id="brazil-notify-btn" type="button">🔔 Ativar alertas no navegador</button>
+      </div>
+    </section>
+
+    <section class="source-strip-wrap" aria-label="Cobertura por base de dados">
+      <div id="source-strip" class="source-strip"></div>
+    </section>
+
     <div class="dashboard">
-      <section class="panel map-column" aria-labelledby="radar-map-heading">
-        <div class="panel-header map-column-header">
-          <div><h2 id="radar-map-heading">Detecções ao vivo</h2><p id="radar-map-description">Telemetria dos produtos da Kaspersky</p></div>
-          <div class="view-switch" role="group" aria-label="Dados do mapa">
-            <button id="map-telemetry" type="button" aria-controls="telemetry-view" aria-pressed="true">Kaspersky</button>
-            <button id="map-incidents" type="button" aria-controls="case-map" aria-pressed="false">Mapa de incidentes</button>
+      <section class="panel map-column" aria-labelledby="map-heading">
+        <div id="case-map" class="map-panel">
+          <div class="panel-header">
+            <div>
+              <h2 id="map-heading">Mapa global de incidentes</h2>
+              <p id="map-layer-counts" aria-live="polite">Todas as bases integradas no período selecionado</p>
+            </div>
+            <div class="view-switch" role="group" aria-label="Visualização do mapa">
+              <button id="view-world" aria-pressed="false" type="button">Mapa</button>
+              <button id="view-globe" aria-pressed="true" type="button">Globo</button>
+            </div>
           </div>
-        </div>
-        <div id="telemetry-view" class="telemetry-panel">
-          <iframe title="Mapa interativo oficial da Kaspersky" src="https://cybermap.kaspersky.com/br/widget/dynamic/dark" referrerpolicy="no-referrer"></iframe>
-          <div class="map-footer">
-            <p>Contagem de detecções desde 00h UTC. Os filtros de data valem para os incidentes divulgados.</p>
-            <nav class="section-nav" aria-label="Referências da Kaspersky">
-              <a href="/telemetria">Ampliar mapa</a>
-              <a href="https://cybermap.kaspersky.com/en/subsystems" target="_blank" rel="noopener noreferrer">O que o mapa mede ↗</a>
-            </nav>
+          <div id="map-stage" class="map-stage" data-projection="globe">
+            <canvas id="map" aria-hidden="true"></canvas>
+            <div id="markers" class="markers" aria-label="Locais de incidentes"></div>
+            <div id="map-tooltip" class="map-tooltip" hidden></div>
+            <div class="map-tools" aria-label="Controles do mapa">
+              <button type="button" id="map-in" title="Aproximar" aria-label="Aproximar">+</button>
+              <button type="button" id="map-out" title="Afastar" aria-label="Afastar">−</button>
+              <button type="button" id="map-reset" title="Recentrar" aria-label="Recentrar">⌖</button>
+              <button type="button" id="map-spin" title="Pausar rotação" aria-label="Pausar rotação" aria-pressed="true">Ⅱ</button>
+              <button type="button" id="map-expand" title="Ampliar visualização" aria-label="Ampliar visualização" aria-expanded="false">⛶</button>
+            </div>
           </div>
-        </div>
-        <div id="case-map" class="map-panel" hidden>
-        <div class="panel-header"><div><h2 id="map-heading">Incidentes e documentos</h2><p id="map-layer-counts" aria-live="polite"></p></div><div class="view-switch" role="group" aria-label="Visualização do mapa"><button id="view-world" aria-pressed="true" type="button">Mapa</button><button id="view-globe" aria-pressed="false" type="button">Globo</button></div></div>
-        <div id="map-stage" class="map-stage" data-projection="map">
-          <canvas id="map" aria-hidden="true"></canvas>
-          <div id="markers" class="markers" aria-label="Locais de incidentes e de fontes"></div>
-          <div id="map-tooltip" class="map-tooltip" hidden></div>
-          <div class="map-tools" aria-label="Controles do mapa">
-            <button type="button" id="map-in" title="Aproximar" aria-label="Aproximar">+</button>
-            <button type="button" id="map-out" title="Afastar" aria-label="Afastar">−</button>
-            <button type="button" id="map-reset" title="Recentrar" aria-label="Recentrar">⌖</button>
-            <button type="button" id="map-spin" title="Pausar rotação" aria-label="Pausar rotação" aria-pressed="true">Ⅱ</button>
-            <button type="button" id="map-expand" title="Ampliar visualização" aria-label="Ampliar visualização" aria-expanded="false">⛶</button>
+          <div class="map-footer map-key">
+            <div class="legend">
+              <span><i class="legend-critical"></i> Incidente crítico</span>
+              <span><i class="legend-point"></i> Local afetado confirmado</span>
+              <span><i class="legend-extended"></i> Jurisdição / domínio / alerta</span>
+              <span><i class="legend-ai"></i> Inclui IA confirmada</span>
+            </div>
+            <div class="map-data-actions">
+              <label class="routes-toggle toggle-chip"><input id="show-extended-geo" type="checkbox" checked> Jurisdição e alertas</label>
+              <label class="routes-toggle toggle-chip"><input id="include-news" type="checkbox" checked> Feeds no radar</label>
+              <label class="routes-toggle toggle-chip"><input id="show-routes" type="checkbox" aria-describedby="route-count"> Rotas atribuídas</label>
+              <button class="button button-sm" id="map-list-unlocated" type="button">Sem ponto no mapa</button>
+            </div>
+            <div id="route-bar" class="route-bar" hidden>
+              <p id="route-count" aria-live="polite"></p>
+              <select id="route-select" class="route-select" aria-label="Selecionar rota atribuída"></select>
+            </div>
+            <section id="route-spotlight" class="route-spotlight" aria-live="polite" hidden></section>
           </div>
-        </div>
-        <div class="map-footer map-key">
-          <div class="legend"><span><i class="legend-point"></i> Local do caso</span><span><i class="legend-document"></i> Local da fonte OSINT</span><span><i class="legend-ai"></i> Uso de IA</span><span><i class="legend-line"></i> Atribuição pública</span></div>
-          <div class="map-layer-controls"><label class="routes-toggle"><input id="show-routes" type="checkbox" checked> Mostrar rotas</label><label class="routes-toggle"><input id="map-documents-period" type="checkbox"> Só documentos do período</label></div>
-          <div class="map-data-actions"><button class="button" id="map-list-documents" type="button">Documentos OSINT</button><button class="button" id="map-list-unlocated" type="button">Casos sem ponto no mapa</button></div>
-        </div>
         </div>
       </section>
+
       <section class="panel timeline-panel" aria-labelledby="timeline-heading">
-        <div class="panel-header"><div><h2 id="timeline-heading">Incidentes divulgados</h2><p>Da divulgação mais recente · Horários de Brasília</p></div></div>
-        <div class="incident-controls">
-          <div class="periods" role="group" aria-label="Período de divulgação">
-            <button type="button" data-window="24" aria-pressed="false">24 horas</button>
-            <button type="button" data-window="72" aria-pressed="false">72 horas</button>
-            <button type="button" data-window="1m" aria-pressed="true">1 mês</button>
-            <button type="button" data-window="3m" aria-pressed="false">3 meses</button>
-            <button type="button" data-window="6m" aria-pressed="false">6 meses</button>
-            <button type="button" data-window="all" aria-pressed="false">Histórico</button>
+        <div class="panel-header">
+          <div>
+            <h2 id="timeline-heading">Incidentes divulgados</h2>
+            <p>Da divulgação mais recente · Horários de Brasília</p>
           </div>
-          <form id="date-filter" class="date-filter" aria-label="Intervalo de datas de divulgação" novalidate>
+          <div class="export-actions" aria-label="Exportar recorte">
+            <button class="button button-sm button-report" id="export-report" type="button" title="Abrir Relatório Executivo para PDF ou LinkedIn">📄 Relatório</button>
+            <button class="button button-sm" id="export-csv" type="button" title="Exportar recorte filtrado em CSV">CSV</button>
+            <button class="button button-sm" id="export-json" type="button" title="Exportar recorte filtrado em JSON">JSON</button>
+          </div>
+        </div>
+        <div class="incident-controls">
+          <div class="period-bar">
+            <div class="periods" role="group" aria-label="Período de divulgação">
+              <button type="button" data-window="24" aria-pressed="false">24h</button>
+              <button type="button" data-window="72" aria-pressed="false">72h</button>
+              <button type="button" data-window="1m" aria-pressed="true">1m</button>
+              <button type="button" data-window="3m" aria-pressed="false">3m</button>
+              <button type="button" data-window="6m" aria-pressed="false">6m</button>
+              <button type="button" data-window="all" aria-pressed="false" title="Desde o lançamento da Internet (01/01/1983) até hoje · carrega arquivo histórico completo">1983–Hoje</button>
+            </div>
+            <button class="button button-sm" id="toggle-dates" type="button" aria-expanded="false" aria-controls="date-filter" title="Filtrar intervalo personalizado de datas">📅 Datas</button>
+          </div>
+          <form id="date-filter" class="date-filter" aria-label="Intervalo de datas de divulgação" novalidate hidden>
             <label>De <input id="start-date" type="date" required aria-describedby="date-error"></label>
             <label>Até <input id="end-date" type="date" required aria-describedby="date-error"></label>
-            <button class="button" type="submit">Aplicar datas</button>
+            <button class="button button-sm" type="submit">Aplicar</button>
           </form>
           <p id="date-error" class="date-error" role="alert" hidden></p>
           <p id="date-range" class="active-range" aria-live="polite"></p>
-          <div class="filters" aria-label="Filtros de incidentes">
-            <label class="search-box"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input type="search" id="search" placeholder="Buscar incidente" aria-label="Buscar por incidente, país ou organização"></label>
-            <select id="category" aria-label="Tipo de incidente"><option value="">Todos os tipos</option></select>
-            <label><span class="sr-only">Base de dados</span><select id="collection"><option value="">Todas as bases</option><option value="editorial">Casos pesquisados</option><option value="osint">Casos de documentos OSINT</option><option value="umd">Universidade de Maryland</option><option value="census">Breach Census</option></select></label>
-            <label class="ai-filter"><input type="checkbox" id="ai-filter"> Somente casos com IA</label>
-            <label class="cross-filter"><input type="checkbox" id="cross-filter"> Somente casos com fontes cruzadas</label>
+          <div class="filters filters-clean" aria-label="Filtros de incidentes">
+            <label class="search-box">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>
+              <input type="search" id="search" placeholder="Buscar incidente, empresa, país, CVE ou grupo…" aria-label="Buscar por incidente, país ou organização">
+            </label>
+            <div class="filter-selects">
+              <label class="select-field">
+                <span>País / Território</span>
+                <select id="country-select" aria-label="Filtrar por país ou território"><option value="">Todos os países</option></select>
+              </label>
+              <label class="select-field">
+                <span>Tipo de ataque</span>
+                <select id="category" aria-label="Tipo de incidente"><option value="">Todos os tipos</option></select>
+              </label>
+              <label class="select-field">
+                <span>Criticidade</span>
+                <select id="severity" aria-label="Criticidade do incidente">
+                  <option value="">Todas</option>
+                  <option value="critico">Crítico</option>
+                  <option value="alto">Alto</option>
+                  <option value="medio">Médio</option>
+                  <option value="baixo">Monitoramento</option>
+                </select>
+              </label>
+              <label class="select-field">
+                <span>Base de dados</span>
+                <select id="collection" aria-label="Base de dados"><option value="">Todas as bases</option><option value="osint">Casos de documentos OSINT</option></select>
+              </label>
+              <label class="select-field select-field-wide">
+                <span>Recorte rápido</span>
+                <select id="focus-filter" aria-label="Recorte especial de incidentes">
+                  <option value="">Todos os incidentes do período</option>
+                  <option value="ai">🤖 Somente casos com IA confirmada</option>
+                  <option value="cross">✓ Somente casos com fontes cruzadas</option>
+                  <option value="routes">🎯 Somente com rota atribuída entre países</option>
+                  <option value="osint">📄 Somente com documento OSINT</option>
+                </select>
+              </label>
+            </div>
           </div>
-          <dl class="stats" aria-label="Resumo dos incidentes selecionados">
+          <div id="active-filters" class="active-filters" hidden></div>
+          <p id="archive-banner" class="archive-banner" aria-live="polite" hidden></p>
+          <dl class="stats stats-5" aria-label="Resumo dos incidentes selecionados">
             <div><dt>Registros</dt><dd id="stat-count">…</dd></div>
-            <div><dt>Países e territórios</dt><dd id="stat-countries">…</dd></div>
-            <div><dt>Rotas atribuídas</dt><dd id="stat-routes">…</dd></div>
-            <div><dt>Com uso de IA</dt><dd id="stat-ai">…</dd></div>
+            <div class="stat-crit"><dt>Críticos</dt><dd id="stat-critical">…</dd></div>
+            <div><dt>Média / dia</dt><dd id="stat-average">…</dd></div>
+            <div><dt>Países</dt><dd id="stat-countries">…</dd></div>
+            <div><dt>Com IA</dt><dd id="stat-ai">…</dd></div>
           </dl>
           <p class="ai-origins" id="ai-origins" hidden></p>
         </div>
-        <div id="country-filter" class="country-filter" hidden><span id="selected-country"></span><button type="button" id="clear-country" aria-label="Limpar filtro de país">×</button></div>
+        <div id="country-filter" class="country-filter" hidden>
+          <span id="selected-country"></span>
+          <button type="button" id="clear-country" aria-label="Limpar filtro de país">×</button>
+        </div>
         <div id="timeline" class="timeline" tabindex="0" role="region" aria-label="Lista de incidentes"></div>
         <p id="coverage-status" class="timeline-coverage" aria-live="polite">Carregando bases de incidentes…</p>
       </section>
     </div>
-    <section class="panel signals-panel" aria-labelledby="signals-heading">
-      <div class="panel-header">
-        <div><h2 id="signals-heading">Índice da pizza do Pentágono</h2><p>Observações históricas de movimento em estabelecimentos de Arlington, nos EUA.</p></div>
-        <a class="button" href="https://pentagonpizzaalert.com/" target="_blank" rel="noopener noreferrer">Ver rastreador original ↗</a>
+
+    <details class="panel trend-details location-details">
+      <summary>Distribuição por localização <span id="location-count"></span></summary>
+      <p>Clique em qualquer país para filtrar a lista e centralizar o globo. A coluna “Local confirmado” separa alvos diretos de jurisdição, domínio ou alertas.</p>
+      <div class="trend-table-wrap">
+        <table class="trend-table location-table">
+          <thead>
+            <tr>
+              <th scope="col">Localização</th>
+              <th scope="col">Total</th>
+              <th scope="col">Local confirmado</th>
+              <th scope="col">Por dia</th>
+              <th scope="col">Com IA</th>
+            </tr>
+          </thead>
+          <tbody id="location-rows"></tbody>
+        </table>
       </div>
-      <div class="signal-layout">
-        <div class="signal-observation">
-          <label class="signal-field">Observação histórica <select id="signal-date"></select></label>
-          <div id="signal-reading" aria-live="polite"></div>
-          <details class="signal-method">
-            <summary>Como ler este índice</summary>
-            <p>O Google estima visitas com dados agregados. Os rastreadores comparam esse movimento com o habitual e podem usar estimativas históricas quando não há leitura ao vivo. O índice mede movimento presencial, sem dados de pedidos ou entregas.</p>
-            <p>O arquivo do Pentagon Pizza Alert analisou 58.596 leituras em 171 dias e destacou 37 episódios; a maior concentração ocorreu perto do almoço. Feriados, horários de abertura e falta de amostra mudam a leitura.</p>
-            <div class="section-nav"><a href="https://pentagonpizzaalert.com/history" target="_blank" rel="noopener noreferrer">Arquivo de leituras ↗</a><a href="https://pentagonpizzaalert.com/about" target="_blank" rel="noopener noreferrer">Método do índice ↗</a><a href="https://support.google.com/business/answer/6263531?hl=pt-BR" target="_blank" rel="noopener noreferrer">Dados do Google ↗</a></div>
-          </details>
-        </div>
-        <div class="signal-comparison">
-          <h3>Divulgações na mesma janela</h3>
-          <p>A comparação usa datas do calendário. Coincidência de datas não estabelece relação entre os eventos.</p>
-          <div class="signal-filters">
-            <label class="signal-field">Incidentes em <select id="signal-country"><option value="">Todo o mundo</option><option value="US">Estados Unidos</option></select></label>
-            <label class="signal-field">Janela <select id="signal-window"><option value="1">1 dia antes e depois</option><option value="3">3 dias antes e depois</option></select></label>
-          </div>
-          <div id="signal-result" aria-live="polite"></div>
-        </div>
+    </details>
+
+    <details class="panel trend-details location-details">
+      <summary>Contribuição das bases no recorte</summary>
+      <p>Cada registro entra uma vez como fonte principal. A coluna de referências inclui casos vinculados entre múltiplas bases.</p>
+      <div class="trend-table-wrap">
+        <table class="trend-table location-table">
+          <thead><tr><th scope="col">Base</th><th scope="col">Registros principais</th><th scope="col">Registros referenciados</th></tr></thead>
+          <tbody id="source-contributions"></tbody>
+        </table>
       </div>
-    </section>
-    <footer class="footer"><span>Incidentes catalogados a partir de divulgações públicas</span></footer>
+    </details>
+
+    <footer class="footer">
+      <div class="footer-meta">
+        <span>Crusader: Kingdom of Cyber · Atualização automática a cada 15 min</span>
+        <span class="footer-credit">By PO Consultant <a href="https://www.linkedin.com/in/pedrohmaiaoliv" target="_blank" rel="noopener noreferrer">@pedrohmaiaoliv</a> on <a href="https://www.linkedin.com/in/pedrohmaiaoliv" target="_blank" rel="noopener noreferrer">LinkedIn</a> and <a href="https://github.com/pedrohmaiaoliv" target="_blank" rel="noopener noreferrer">GitHub</a> · Inspirado na ideia de <a href="https://www.linkedin.com/in/victorbneves/" target="_blank" rel="noopener noreferrer">@victorbneves</a></span>
+      </div>
+      <a class="footer-doc-link" href="/projeto">Documentação do Projeto (50 fontes) →</a>
+    </footer>
   </main>
+
   <dialog id="map-dialog" aria-labelledby="map-heading"></dialog>
   <dialog id="map-data-dialog" aria-labelledby="map-data-title"><div class="dialog-heading"><h2 id="map-data-title">Dados do mapa</h2><form method="dialog"><button class="close" aria-label="Fechar dados do mapa">×</button></form></div><div id="map-data-body" class="dialog-body"></div></dialog>
   <dialog id="source-dialog" aria-labelledby="source-title"><div class="dialog-heading"><h2 id="source-title">Fontes e critérios</h2><form method="dialog"><button class="close" aria-label="Fechar">×</button></form></div><div id="source-body" class="dialog-body"></div></dialog>
-  <dialog id="news-dialog" aria-labelledby="news-title"><div class="dialog-heading"><h2 id="news-title">Notícias recentes</h2><form method="dialog"><button class="close" aria-label="Fechar">×</button></form></div><div id="news-body" class="dialog-body"></div></dialog>
-  <dialog id="incident-dialog" aria-labelledby="incident-title"><div class="dialog-heading"><h2 id="incident-title">Incidente</h2><form method="dialog"><button class="close" aria-label="Fechar">×</button></form></div><div id="incident-body" class="dialog-body"></div></dialog>
+  <dialog id="news-dialog" aria-labelledby="news-title"><div class="dialog-heading"><h2 id="news-title">Notícias e boletins (43 feeds)</h2><form method="dialog"><button class="close" aria-label="Fechar">×</button></form></div><div id="news-body" class="dialog-body"></div></dialog>
+  <dialog id="incident-dialog" aria-labelledby="incident-title"><div class="dialog-heading"><h2 id="incident-title">Ficha do incidente</h2><form method="dialog"><button class="close" aria-label="Fechar">×</button></form></div><div id="incident-body" class="dialog-body"></div></dialog>
+  <dialog id="report-dialog" class="report-dialog" aria-labelledby="report-title"><div class="dialog-heading no-print"><h2 id="report-title">Relatório Executivo</h2><div class="report-toolbar"><button class="button button-sm button-report" id="report-print" type="button">🖨️ Imprimir / PDF</button><button class="button button-sm" id="report-copy-linkedin" type="button">📋 Copiar p/ LinkedIn</button><form method="dialog"><button class="close" aria-label="Fechar relatório">×</button></form></div></div><div id="report-body" class="dialog-body report-body"></div></dialog>
+  <dialog id="about-dialog" class="about-dialog" aria-labelledby="about-title">
+    <div class="dialog-heading">
+      <h2 id="about-title">Sobre o Crusader: Kingdom of Cyber</h2>
+      <form method="dialog"><button class="close" aria-label="Fechar sobre o site">×</button></form>
+    </div>
+    <div id="about-body" class="dialog-body about-body">
+      <section class="about-block">
+        <h3>Por que este observatório foi criado</h3>
+        <p>O <strong>Crusader: Kingdom of Cyber</strong> nasceu para transformar notícias dispersas, boletins técnicos e bancos acadêmicos em um <strong>painel público, verificável e em português</strong> sobre o cenário real de ciberataques no mundo — com atenção especial ao impacto no Brasil.</p>
+        <p>Idealizado e construído por <a href="https://www.linkedin.com/in/pedrohmaiaoliv" target="_blank" rel="noopener noreferrer">@pedrohmaiaoliv</a> (PO Consultant) e inspirado na ideia de <a href="https://www.linkedin.com/in/victorbneves/" target="_blank" rel="noopener noreferrer">@victorbneves</a>, o projeto busca servir tanto executivos e analistas quanto estudantes e jornalistas que precisam de dados auditáveis com link direto para a fonte original.</p>
+      </section>
+
+      <section class="about-block about-highlight">
+        <h3>Por que dezenas de milhares de incidentes — e não “milhões”?</h3>
+        <p>Essa é a dúvida mais comum em cibersegurança — e a resposta está na diferença entre <strong>telemetria automatizada</strong> e <strong>incidentes públicos documentados</strong>:</p>
+        <div class="about-compare">
+          <div class="about-compare-card">
+            <strong>Telemetria / Detecções (milhões por dia)</strong>
+            <p>Sensores de antivírus, firewalls e honeypots registram cada varredura de porta, tentativa de senha por bot ou arquivo bloqueado — eventos automatizados de rede, não necessariamente empresas invadidas.</p>
+          </div>
+          <div class="about-compare-card about-compare-primary">
+            <strong>Incidentes Documentados (dezenas de milhares)</strong>
+            <p>O Radar do Crusader cataloga apenas <strong>ataques confirmados ou notificados publicamente</strong> contra organizações identificáveis, com data e fonte verificável — reunindo hoje mais de <strong>57.000 registros (1983–Hoje)</strong>.</p>
+          </div>
+        </div>
+        <ul class="about-list">
+          <li><strong>Subnotificação global:</strong> a maioria das invasões nunca é divulgada publicamente por sigilo corporativo ou por nunca ser detectada.</li>
+          <li><strong>Leis recentes de transparência:</strong> obrigações legais de divulgar vazamentos só surgiram nos últimos 10–20 anos (EUA/estados 2003–2015, GDPR na Europa em 2018, LGPD no Brasil em 2020).</li>
+          <li><strong>Rigor contra ruído:</strong> não misturamos panes comuns de TI (quedas operacionais) com ciberataques, nem inflamos ataques à cadeia de fornecedores multiplicando cada cliente como um ataque separado.</li>
+        </ul>
+      </section>
+
+      <section class="about-block">
+        <h3>Como o site foi construído</h3>
+        <ul class="about-list">
+          <li><strong>Arquitetura na borda (Cloudflare Workers):</strong> HTML, CSS e JavaScript puros, zero dependências de runtime e globo 3D coroplético em Canvas (D3 Geo + TopoJSON).</li>
+          <li><strong>Coleta contínua a cada 15 minutos (todas as 50 fontes ao vivo):</strong> dois Cron Triggers gratuitos na Cloudflare varrem automaticamente <strong>todas as 7 bases estruturadas</strong> (Breach Census, Have I Been Pwned, Procuradoria de Washington, Observatório Europeu, AI Hacking Incidents, CISA KEV e RansomLook) e <strong>todos os 43 feeds de CERTs, governos, universidades e imprensa especializada</strong>, salvando e acumulando as novidades no <strong>Cloudflare KV</strong> para que nenhum registro antigo se perca.</li>
+          <li><strong>Arquivo histórico complementar sob demanda (+51 mil casos):</strong> além das 50 fontes atualizadas ao vivo a cada 15 minutos, o Cloudflare KV também guarda os acervos históricos de longo prazo da <strong>Universidade de Maryland (2014–2026 · +16.400)</strong>, <strong>Ransomwatch + RansomLook (2020–2026 · +31.200 contínuos)</strong> e <strong>EuRepoC (2000–2024 · +3.400 incidentes estratégicos com rotas atribuídas)</strong>, carregados automaticamente nos recortes longos e em <code>Era da IA</code>.</li>
+          <li><strong>Inteligência Artificial integrada (Workers AI):</strong> análise sob demanda de possível impacto e explicação de ataques direcionados (Llama 3.1) com cache de 24h e rigor regulatório (LGPD/ANPD e Banco Central).</li>
+          <li><strong>53 fontes abertas e verificáveis:</strong> CERTs nacionais (CERT.br, CISA, NCSC UK/NL, CERT-EU, JPCERT, ACSC), universidades (Maryland, Citizen Lab), EuRepoC, reguladores, CISA KEV, HIBP, Breach Census, RansomLook, AI Hacking Incidents e imprensa especializada.</li>
+        </ul>
+      </section>
+
+      <section class="about-block">
+        <h3>Governança de IA &amp; Transparência do Modelo (Model Card)</h3>
+        <ul class="about-list">
+          <li><strong>O que a IA NÃO faz:</strong> o modelo (<code>Llama 3.1 8B</code> na Cloudflare Workers AI) <strong>não classifica países</strong>, <strong>não atribui autoria de ataques</strong>, <strong>não marca “IA confirmada”</strong>, <strong>não define criticidade</strong> e <strong>não redige o resumo do LinkedIn</strong>. Todos os números, rotas atribuídas e relatórios são 100% determinísticos a partir das fontes primárias.</li>
+          <li><strong>O que a IA faz (uso estritamente auxiliar):</strong> gera sob demanda um resumo curto de <em>possível impacto</em> (<code>temperature: 0.2</code>, somente leitura, cache 24h), sempre sinalizado com selo próprio dentro da ficha — nunca substituindo a fonte original.</li>
+          <li><strong>Grau de confirmação explícito:</strong> cada card separa visualmente <strong>Confirmado</strong> (regulador, CERT, universidade ou relatório primário), <strong>Reivindicado</strong> (site de vazamento de ransomware) e <strong>Boletim / Em triagem</strong> (feeds RSS).</li>
+        </ul>
+      </section>
+
+      <div class="about-footer-actions">
+        <a class="button button-report" href="/projeto">Ver documentação técnica completa →</a>
+        <a class="button" href="/tendencias">Explorar tendências · Era da IA</a>
+      </div>
+    </div>
+  </dialog>
 </body>
 </html>

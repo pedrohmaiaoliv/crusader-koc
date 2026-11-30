@@ -1,4 +1,53 @@
 window.MERIDIANO_REVIEWS = {
+  "polinrider-github": {
+    note: "Cyber Security Brazil, The Hacker News e Cisco Talos (UAT-12643) documentaram a campanha atribuída a operadores norte-coreanos que envenenou mais de 7.600 repositórios de desenvolvedores no GitHub usando tokens roubados e infraestrutura C2 apoiada em Ethereum. O caso entra como uma campanha consolidada de cadeia de suprimentos.",
+    aliases: ["PolinRider", "UAT-12643", "7.600", "7,600"],
+    sources: [
+      ["Reportagem · Cyber Security Brazil", "https://www.cybersecbrazil.com.br/post/hackers-norte-coreanos-comprometem-mais-de-7-600-reposit%C3%B3rios-do-github"],
+      ["Reportagem · The Hacker News", "https://thehackernews.com/2026/11/north-korea-linked-polinrider-poisons.html"],
+      ["Pesquisa técnica · Cisco Talos", "https://blog.talosintelligence.com/uat-12643-suspected-north-korea-aligned-actor-blends-blockchain-resilience-with-targeted-infostealing/"]
+    ]
+  },
+  "usaf-cloud-one": {
+    note: "Air Force Times (Reuters), CBS News e The Guardian reportaram comprometimento no plano de controle da plataforma Cloud One. O Pentágono afirmou que operações críticas de missão seguiram protegidas enquanto o US Cyber Command conduz a investigação.",
+    aliases: ["Cloud One", "U.S. Air Force", "USAF"],
+    sources: [
+      ["Reportagem · Air Force Times (Reuters)", "https://www.airforcetimes.com/news/your-air-force/2026/11/27/hackers-breach-us-air-force-flagship-cloud-one-computing-platform/"],
+      ["Reportagem · CBS News", "https://www.cbsnews.com/news/u-s-air-force-cloud-platform-breached-by-hackers/"],
+      ["Reportagem · The Guardian", "https://www.theguardian.com/technology/2026/nov/27/hackers-breach-us-air-force-cloud-computing"]
+    ]
+  },
+  "cia-odni-osint": {
+    note: "A intrusão atingiu sistemas não classificados usados para análise de informações públicas (OSINT). Autoridades americanas separaram esse incidente das panes técnicas na NSA e na FAA ocorridas no mesmo período.",
+    aliases: ["CIA", "ODNI"],
+    sources: [
+      ["Reportagem · CyberScoop", "https://cyberscoop.com/cia-odni-osint-data-breach/"]
+    ]
+  },
+  "usda-nov-2026": {
+    note: "Nextgov/FCW e The Guardian cobriram a suspensão preventiva de sistemas online do USDA voltados a pagamentos e programas agrícolas. O órgão informou não haver indício inicial de exfiltração de dados pessoais.",
+    aliases: ["USDA", "Department of Agriculture"],
+    sources: [
+      ["Reportagem · Nextgov/FCW", "https://www.nextgov.com/cybersecurity/2026/11/usda-grapples-security-breach-it-staff-take-multiple-systems-offline/417350/"],
+      ["Reportagem · The Guardian", "https://www.theguardian.com/us-news/2026/nov/21/usda-fbi-outages-cyber-attack"]
+    ]
+  },
+  "visa-mc-chase-vendor": {
+    note: "Forbes e Malwarebytes documentaram a confirmação de Visa, Mastercard e JPMorgan Chase sobre o comprometimento de fornecedores externos de marketing. O caso é distinto das falhas técnicas bancárias de 16 de novembro e não atingiu redes centrais de pagamento.",
+    aliases: ["Visa", "Mastercard", "JPMorgan Chase"],
+    sources: [
+      ["Reportagem · Forbes", "https://www.forbes.com/sites/larsdaniel/2026/11/24/chase-visa-and-mastercard-confirm-vendor-cyber-incidents-after-hackers-post-data/"],
+      ["Análise · Malwarebytes", "https://www.malwarebytes.com/blog/data-breaches/2026/11/hackers-leak-data-linked-to-visa-mastercard-and-jpmorgan-customers"]
+    ]
+  },
+  "optimizely-supply-chain": {
+    note: "A análise técnica do Report URI documentou a injeção de script malicioso entregue via Optimizely Web a múltiplos sites corporativos. Pela metodologia do Crusader: Kingdom of Cyber, o comprometimento de um único fornecedor entra como uma campanha consolidada, sem inflar a contagem multiplicando cada site cliente.",
+    aliases: ["Optimizely"],
+    sources: [
+      ["Análise técnica · Report URI", "https://blog.report-uri.com/worlds-largest-brands-infected-with-malware-via-optimizely/"],
+      ["Análise jurídica e técnica · HSF Kramer", "https://www.hsfkramer.com/notes/tmt/2026-posts/the-optimizely-incident-managing-the-legal-risk-of-third-party-code-on-websites"]
+    ]
+  },
   "greynoise-gt13":{
     note:"O total de pelo menos 22 organizações vem da investigação da GreyNoise. A reportagem registra a resposta da Check Point. Países são locais dos ativos afetados. O uso de IA ficou como hipótese, e a ficha conta uma campanha agregada.",
     aliases:["Check Point Security Management","GT13"],

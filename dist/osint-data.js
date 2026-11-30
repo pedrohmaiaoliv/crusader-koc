@@ -1,7 +1,27 @@
 window.MERIDIANO_OSINT = {
-  regions:{BR:"Brasil",CN:"China continental",HK:"Hong Kong",RU:"Rússia",KR:"Coreia do Sul",IN:"Índia",PK:"Paquistão",IL:"Israel",US:"Estados Unidos"},
+  regions:{BR:"Brasil",CN:"China continental",HK:"Hong Kong",JP:"Japão",RU:"Rússia",KR:"Coreia do Sul",IN:"Índia",PK:"Paquistão",IL:"Israel",US:"Estados Unidos"},
   types:{incident:"Incidente documentado",campaign:"Campanha observada",review:"Em apuração",stats:"Estatísticas",bulletin:"Boletim e contexto",directory:"Base para pesquisa"},
   entries:[
+    {
+      region:"JP",type:"incident",date:"2026-11-25",incidentId:"mext-jp",title:"Ministério da Educação do Japão investiga dados de fornecedores",
+      summary:"O órgão confirmou intrusão no sistema de compras e descreveu os dados possivelmente expostos.",
+      links:[["Ministério da Educação · comunicado","https://www.mext.go.jp/a_menu/mext_00012.html","Japonês"]]
+    },
+    {
+      region:"JP",type:"incident",date:"2026-11-24",incidentId:"keio-jp",title:"Ferroviária Keio divulga resultado da investigação de ransomware",
+      summary:"A atualização de novembro confirma exposição de dados no mesmo incidente divulgado em setembro.",
+      links:[["Keio · comunicado inicial","https://www.keio.co.jp/news/update/announce/nr260926v13404/","Japonês"],["Keio · resultado da investigação","https://www.keio.co.jp/news/update/news_release/news_release2026/pdf/nr20261124_newsrelease.pdf","Japonês · PDF"]]
+    },
+    {
+      region:"JP",type:"incident",date:"2026-11-20",incidentId:"mcdonalds-jp",title:"McDonald's divulga acesso indevido a dados do aplicativo no Japão",
+      summary:"A empresa informa o escopo das informações acessadas e o envio de notificação ao regulador.",
+      links:[["McDonald's Japão · comunicado","https://www.mcdonalds.co.jp/company/info/261120a/","Japonês"]]
+    },
+    {
+      region:"BR",type:"incident",date:"2026-11-19",incidentId:"bc-saude-br",title:"BC Saúde comunica incidente a prestadores",
+      summary:"O Banco Central informa as datas do acesso indevido e das mensagens fraudulentas posteriores.",
+      links:[["BC Saúde · aviso a prestadores","https://www.bcb.gov.br/content/acessoinformacao/bcsaude_prestador_comunicados/19_11_2026_Comunicado_importante_do_BC_Saude.pdf","Português · PDF"]]
+    },
     {
       region:"US",type:"campaign",date:"2026-11-23",incidentId:"greynoise-gt13",title:"GreyNoise documenta comprometimento em servidores de gestão Check Point",
       summary:"A pesquisa aponta pelo menos 22 organizações com ativos em 17 países e territórios. A Check Point respondeu à imprensa. A participação de IA é hipótese e a localização dos ativos afetados não estabelece autoria.",

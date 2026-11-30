@@ -121,6 +121,7 @@ def main():
     parser.add_argument("--since", type=date.fromisoformat, required=True)
     parser.add_argument("--through", type=date.fromisoformat, required=True)
     parser.add_argument("--ai-ledger", type=Path)
+    parser.add_argument("--occurrence-series", action="store_true")
     args = parser.parse_args()
     source_countries = json.loads(args.countries.read_bytes())
     codes = {item["cca3"]: item["cca2"] for item in source_countries}
@@ -144,6 +145,8 @@ def main():
                 original[bucket] += 1
             counted.add(key)
         when = excel_date(row.get("D"))
+        if args.occurrence_series:
+            when = occurred
         if not when or not args.since <= when <= args.through:
             continue
         org = " ".join(row.get("I", "").split())
@@ -160,12 +163,14 @@ def main():
             LABELS[measure] + (" · " + org[:160] if org else ""),
             "Registro classificado pelo Cyber Events Database com base na fonte pública vinculada.",
             "Catalogado", "GoTech · Universidade de Maryland", url, None, None, "Projeto e metodologia", SOURCE,
-            {"collection": "umd", "org": org[:160], "occurred": occurred.isoformat() if occurred else None},
+            {"collection": "umd", "org": org[:160], "occurred": occurred.isoformat() if occurred else None,
+             "originalMethod": row.get("B") == "1"},
         ])
     entries.sort(key=lambda row: (row[1], row[0]), reverse=True)
     dist = Path(__file__).resolve().parent.parent / "dist"
-    payload = {"through": args.through.isoformat(), "places": places, "entries": entries}
-    (dist / "historico.json").write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+    payload = {"since": args.since.isoformat(), "through": args.through.isoformat(), "places": places, "entries": entries}
+    filename = "historico-tendencias.json" if args.occurrence_series else "historico.json"
+    (dist / filename).write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
     if args.ai_ledger:
         write_trends(dist / "tendencias.json", args.through, totals, original, args.ai_ledger)
     print(len(entries), len({row[2] for row in entries} - {None}), Counter(row[1][:7] for row in entries))

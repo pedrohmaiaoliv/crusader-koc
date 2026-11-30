@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#06090f">
+  <meta name="description" content="Tecnologia, fontes e rotina de atualização do Crusader: Kingdom of Cyber.">
+  <title>Documentação do Projeto · Crusader: Kingdom of Cyber</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/projeto.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap top-inner">
+      <a class="brand" href="/" aria-label="Crusader: Kingdom of Cyber, início">
+        <span class="brand-icon" aria-hidden="true"></span>
+        <span class="brand-wordmark">Crusader<small>KINGDOM OF CYBER</small></span>
+      </a>
+      <nav class="section-nav mast-nav" aria-label="Painéis">
+        <a class="button" href="/">Radar</a>
+        <a class="button" href="/tendencias">Era da IA</a>
+        <a class="button" href="/osint">Documentos OSINT</a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap trend-main">
+    <section class="intro" aria-labelledby="project-title">
+      <h1 id="project-title">Sobre e <span>documentação</span></h1>
+      <p>Por que o Crusader: Kingdom of Cyber foi criado, como funciona sua arquitetura na nuvem, por que catalogamos dezenas de milhares de incidentes (e não “milhões”) e o monitoramento ao vivo de todas as fontes.</p>
+    </section>
+
+    <section class="panel project-card about-highlight" aria-labelledby="why-title">
+      <h2 id="why-title">Por que este observatório foi criado</h2>
+      <p>O <strong>Crusader: Kingdom of Cyber</strong> nasceu com o objetivo de dar transparência pública, verificável e em português ao cenário global de ciberataques — conectando incidentes internacionais e alertas direcionados ao Brasil em um único radar auditável, onde cada registro leva diretamente à fonte original.</p>
+      <p>Idealizado e construído por <a href="https://www.linkedin.com/in/pedrohmaiaoliv" target="_blank" rel="noopener noreferrer">@pedrohmaiaoliv</a> (PO Consultant) e inspirado na ideia de <a href="https://www.linkedin.com/in/victorbneves/" target="_blank" rel="noopener noreferrer">@victorbneves</a>, o projeto foi desenhado para executivos, analistas de segurança, pesquisadores e jornalistas acompanharem tendências reais (incluindo a aceleração de ataques com IA na aba <a href="/tendencias">Era da IA</a>) sem depender de caixas-pretas comerciais.</p>
+    </section>
+
+    <section class="panel project-card about-highlight" aria-labelledby="volume-title">
+      <h2 id="volume-title">Por que dezenas de milhares de registros — e não “milhões”?</h2>
+      <p>Ao explorar o recorte <strong>1983–Hoje</strong> (com mais de <strong>57.000 incidentes públicos documentados</strong>), é natural se perguntar: <em>“não existem milhões de ciberataques acontecendo o tempo todo?”</em>. Em cibersegurança, existem <strong>duas grandezas completamente distintas</strong>:</p>
+      <div class="about-compare">
+        <div class="about-compare-card">
+          <strong>Telemetria / Detecções automatizadas (milhões/dia)</strong>
+          <p>Antivírus, firewalls e sensores globais registram cada varredura de porta, bot tentando senhas, spam malicioso ou download bloqueado. Isso gera milhões de eventos automatizados de rede todos os dias — mas não representa milhões de empresas invadidas.</p>
+        </div>
+        <div class="about-compare-card about-compare-primary">
+          <strong>Incidentes públicos confirmados (dezenas de milhares)</strong>
+          <p>O Radar do Crusader contabiliza apenas <strong>ataques documentados contra organizações ou sistemas identificáveis</strong>, com data e evidência pública verificável (regulador, CERT, universidade, relatório técnico ou vazamento confirmado).</p>
+        </div>
+      </div>
+      <ul class="about-list">
+        <li><strong>Subnotificação histórica:</strong> grande parte das invasões nunca é divulgada publicamente por sigilo corporativo, ausência de obrigação legal ou por passar despercebida.</li>
+        <li><strong>Leis de transparência são recentes:</strong> obrigações legais de notificação pública de vazamentos só surgiram nos últimos 10–20 anos (procuradorias estaduais nos EUA a partir de 2003–2015, GDPR na Europa em 2018 e LGPD no Brasil em 2020).</li>
+        <li><strong>Rigor metodológico contra inflação artificial:</strong> falhas operacionais comuns de TI (quedas de serviço sem evidência de invasão) não entram no Radar, e ataques à cadeia de fornecedores são registrados como uma operação correlacionada — sem multiplicar artificialmente cada cliente como um ataque independente.</li>
+      </ul>
+    </section>
+
+    <div class="project-grid">
+      <section class="panel project-card">
+        <h2>Como foi feito (Arquitetura &amp; Segurança)</h2>
+        <p>Construído com <strong>HTML, CSS e JavaScript puros</strong> (zero dependências externas de runtime) e globo 3D coroplético em Canvas (D3 Geo + TopoJSON). Todo o sistema roda na borda da <strong>Cloudflare Workers</strong> com:</p>
+        <ul class="about-list">
+          <li><strong>Coleta ao vivo a cada 15 minutos (todas as 50 fontes):</strong> dois Cron Triggers gratuitos na Cloudflare consultam continuamente <strong>todas as 7 bases estruturadas</strong> (Breach Census, Have I Been Pwned, Procuradoria de Washington, Observatório Europeu, AI Hacking Incidents, CISA KEV e RansomLook) e <strong>todos os 43 feeds de notícias, CERTs e centros de pesquisa</strong>, acumulando todas as novidades no <strong>Cloudflare KV</strong> para manter memória histórica contínua sem perder registros antigos.</li>
+          <li><strong>Arquivo histórico complementar sob demanda (<code>/api/archive</code>):</strong> além das 50 fontes monitoradas a cada 15 minutos, o KV também armazena os acervos históricos da <strong>Universidade de Maryland (2014–2026 · +16.465 registros)</strong>, <strong>Ransomwatch + RansomLook (2020–2026 · +31.269 vítimas contínuas)</strong> e <strong>EuRepoC (2000–2024 · +3.414 incidentes estratégicos com rotas atribuídas)</strong>, carregados automaticamente nos recortes longos, em <code>1983–Hoje</code> e em <code>Era da IA</code>.</li>
+          <li><strong>IA na borda (Cloudflare Workers AI · Llama 3.1):</strong> gera explicações curtas de possível impacto (com referência correta a LGPD/ANPD e Banco Central no Brasil) e análises de rotas direcionadas, com cache de 24h e proteção anti-abuso por taxa/origem.</li>
+          <li><strong>Segurança por padrão:</strong> site somente leitura (GET/HEAD), CSP estrita (<code>frame-src 'none'</code>, <code>frame-ancestors 'none'</code>), HSTS, <code>nosniff</code>, zero banco de dados de usuários e proteção automática de borda DDoS/TLS da Cloudflare.</li>
+        </ul>
+      </section>
+      <section class="panel project-card">
+        <h2>Como contamos, mapeamos e operamos</h2>
+        <p>A média exibida é o total de registros únicos do recorte dividido pelos dias selecionados. Um incidente com alvos em vários países aparece em cada localização e conta uma única vez no total global.</p>
+        <p>No mapa, pontos em <strong>vermelho/ciano</strong> indicam incidentes críticos e locais afetados confirmados; pontos com anel <strong>âmbar</strong> indicam localização por jurisdição (Breach Census, Washington), domínio (HIBP), sede, reivindicação (RansomLook/Ransomwatch) ou alerta oficial (CISA KEV). Você pode alternar para o modo estrito a qualquer momento.</p>
+        <pre><code>npm.cmd start
+npm.cmd run refresh
+npm.cmd run deploy
+npm.cmd test</code></pre>
+        <p>Comandos locais para prévia (<code>start</code>), atualização de snapshot (<code>refresh</code>), publicação na Cloudflare (<code>deploy</code>) e testes automatizados (<code>test</code>).</p>
+      </section>
+    </div>
+    <section class="panel project-card" aria-labelledby="ai-gov-title">
+      <h2 id="ai-gov-title">Governança de IA &amp; Model Card (Transparência)</h2>
+      <p>Alinhado a boas práticas de transparência e governança de IA (como <strong>ISO/IEC 42001</strong>), o Crusader: Kingdom of Cyber separa estritamente <strong>dados auditáveis das fontes primárias</strong> de <strong>texto auxiliar gerado por modelo</strong>:</p>
+      <ul class="about-list">
+        <li><strong>Classificação 100% determinística (sem LLM):</strong> país-alvo, rotas atribuídas (<em>origem → alvo</em> vindas do EuRepoC, AI Hacking Incidents e relatórios oficiais), marcação de <em>“IA confirmada”</em>, criticidade e o texto do Relatório Executivo / LinkedIn são gerados exclusivamente por regras transparentes sobre os registros primários — o LLM nunca altera o banco de dados.</li>
+        <li><strong>Escopo estrito do Workers AI (<code>@cf/meta/llama-3.1-8b-instruct-fast</code>):</strong> acionado apenas sob demanda ao abrir uma ficha ou rota direcionada para sintetizar um resumo auxiliar de <em>possível impacto</em> (<code>temperature: 0.2</code>, <code>max_tokens: 280</code>, cache de 24h, proteção anti-prompt-injection e rate limit por IP).</li>
+        <li><strong>Separação de evidência nos cards:</strong> todo registro exibe o grau de confirmação (<strong>Confirmado</strong>, <strong>Reivindicado</strong> ou <strong>Boletim / Em triagem</strong>) junto ao link direto para a fonte original.</li>
+        <li><strong>Segurança da aplicação:</strong> bibliotecas gráficas (D3 Geo e TopoJSON) 100% <em>self-hosted</em> (zero CDNs de terceiros), cabeçalhos <code>HSTS</code>, <code>Permissions-Policy</code>, <code>X-Content-Type-Options: nosniff</code> e <code>CSP</code> estrita (<code>script-src 'self'; frame-src 'none'; frame-ancestors 'none'</code>).</li>
+      </ul>
+    </section>
+
+    <section class="panel project-card project-sources" aria-labelledby="sources-title">
+      <h2 id="sources-title">Fontes com coleta automática</h2>
+      <p id="project-update" aria-live="polite">Consultando o estado da coleta local…</p>
+      <div class="trend-table-wrap">
+        <table class="trend-table source-table">
+          <thead><tr><th scope="col">Fonte</th><th scope="col">Conexão</th><th scope="col">Uso</th><th scope="col">Última consulta válida</th><th scope="col">Registros na base</th></tr></thead>
+          <tbody id="project-sources"></tbody>
+        </table>
+      </div>
+    </section>
+    <section class="panel project-card project-sources">
+      <h2>Fontes com revisão editorial</h2>
+      <p>O histórico inclui a série da Universidade de Maryland. Comunicados de governos, organizações e empresas de segurança entram pelo arquivo OSINT. Cada ficha indica a data registrada pela fonte principal e reúne as referências vinculadas.</p>
+      <p>O catálogo de IA entra na comparação anual pela data da ocorrência e extrai países-alvo e vínculos de autoria reportados. CISA KEV e RansomLook ampliam o radar com vulnerabilidades ativamente exploradas e reivindicações recentes de ransomware.</p>
+      <nav class="section-nav" aria-label="Dados com revisão editorial">
+        <a href="/osint">Ver documentos OSINT</a>
+        <a href="/tendencias">Ver séries · Era da IA</a>
+        <a href="https://haveibeenpwned.com/API/v3" target="_blank" rel="noopener noreferrer">Dados de vazamentos por Have I Been Pwned ↗</a>
+      </nav>
+    </section>
+    <footer class="footer">
+      <div class="footer-meta">
+        <span>Crusader: Kingdom of Cyber · Documentação técnica e metodológica</span>
+        <span class="footer-credit">By PO Consultant <a href="https://www.linkedin.com/in/pedrohmaiaoliv" target="_blank" rel="noopener noreferrer">@pedrohmaiaoliv</a> on <a href="https://www.linkedin.com/in/pedrohmaiaoliv" target="_blank" rel="noopener noreferrer">LinkedIn</a> and <a href="https://github.com/pedrohmaiaoliv" target="_blank" rel="noopener noreferrer">GitHub</a> · Inspirado na ideia de <a href="https://www.linkedin.com/in/victorbneves/" target="_blank" rel="noopener noreferrer">@victorbneves</a></span>
+      </div>
+      <a class="footer-doc-link" href="/">← Voltar para o Radar</a>
+    </footer>
+  </main>
+</body>
+</html>

@@ -1,2 +1,10 @@
 /dist/server/
 /.browser-check.mjs
+/.local-data/
+/node_modules/
+/.cloudflare/
+/.cloudflare-dist/
+/.wrangler/
+__pycache__/
+*.pyc
+Crusader-Kingdom-of-Cyber-LinkedIn.pdf

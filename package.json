@@ -1,1 +1,20 @@
-{"name":"cibermeridiano","private":true,"type":"module","scripts":{"build":"node build.mjs","preview":"node preview.mjs"}}
+{
+  "name": "crusader-kingdom-of-ciber",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "geo": "node scripts/build-geo-ref.mjs",
+    "build": "node build.mjs",
+    "preview": "node preview.mjs",
+    "prestart": "npm run build",
+    "start": "node preview.mjs",
+    "prerefresh": "npm run build",
+    "refresh": "node scripts/refresh-local.mjs",
+    "test": "node --test test/*.test.mjs",
+    "deploy": "npm run build && cf deploy --prebuilt"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.70.2",
+    "vite": "^8.4.0"
+  }
+}

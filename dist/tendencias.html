@@ -3,69 +3,134 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101210">
+  <meta name="theme-color" content="#06090f">
   <meta name="description" content="Compare a evolução dos registros de ciberataques e dos casos com uso confirmado de IA desde o lançamento do ChatGPT.">
-  <title>Tendências · CiberMeridiano</title>
+  <title>Era da IA · Crusader: Kingdom of Cyber</title>
   <link rel="stylesheet" href="/style.css">
-  <script defer src="/tendencias.js"></script>
+  <script defer src="/data.js"></script>
+  <script defer src="/cross-checks.js"></script>
+  <script type="module" src="/tendencias.js"></script>
 </head>
 <body>
   <header class="topbar">
     <div class="wrap top-inner">
-      <a class="brand" href="/" aria-label="CiberMeridiano, início">
+      <a class="brand" href="/" aria-label="Crusader: Kingdom of Cyber, início">
         <span class="brand-icon" aria-hidden="true"></span>
-        <span>Ciber<span class="brand-accent">Meridiano</span></span>
+        <span class="brand-wordmark">Crusader<small>KINGDOM OF CYBER</small></span>
       </a>
-      <nav class="section-nav mast-nav" aria-label="Painéis"><a class="button" href="/">Radar</a><a class="button" href="/tendencias" aria-current="page">Tendências</a><a class="button" href="/telemetria">Mapa Kaspersky</a></nav>
+      <nav class="section-nav mast-nav" aria-label="Painéis">
+        <a class="button" href="/">Radar</a>
+        <a class="button" href="/tendencias" aria-current="page">Era da IA</a>
+        <a class="button" href="/osint">Documentos OSINT</a>
+      </nav>
     </div>
   </header>
   <main class="wrap trend-main">
     <section class="intro" aria-labelledby="trend-title">
-      <h1 id="trend-title">Ciberataques <span>desde o ChatGPT</span></h1>
-      <p>Lançamento público em <time datetime="2022-11-30">30 de novembro de 2022</time>. Séries de registros gerais e de casos com uso de IA confirmado.</p>
+      <h1 id="trend-title">Ciberataques · <span>Era da IA</span></h1>
+      <p>Incidentes com data de ocorrência documentada. Uma contagem por caso, com as referências reunidas entre todas as bases.</p>
     </section>
     <div class="trend-controls">
       <div class="periods" role="group" aria-label="Escala de tempo">
         <button type="button" id="mode-year" aria-pressed="true">Ano a ano</button>
         <button type="button" id="mode-month" aria-pressed="false">Mês a mês</button>
       </div>
-      <label class="trend-method"><input type="checkbox" id="original-method"> Comparar pelo método original de Maryland</label>
+      <label class="trend-method">Cobertura
+        <select id="trend-scope">
+          <option value="comparable" selected>Bases contínuas desde 2023 (comparável)</option>
+          <option value="all">Todas as bases (inclui acervos de 2025–2026)</option>
+        </select>
+      </label>
     </div>
     <p id="trend-period" class="trend-period" aria-live="polite">Carregando séries históricas…</p>
     <div class="trend-grid" id="trend-figures">
       <section class="panel trend-card" id="general-card" aria-labelledby="general-title">
         <div class="panel-header">
-          <div><h2 id="general-title">Incidentes cibernéticos registrados</h2><p>Cyber Events Database · Universidade de Maryland</p></div>
+          <div><h2 id="general-title">Incidentes cibernéticos</h2><p>Casos únicos após o cruzamento</p></div>
         </div>
         <div class="trend-content" data-series="general"></div>
       </section>
       <section class="panel trend-card trend-ai" id="ai-card" aria-labelledby="ai-title">
         <div class="panel-header">
-          <div><h2 id="ai-title">Casos com uso de IA confirmado</h2><p>AI Hacking Incidents · Unsupervised Learning</p></div>
+          <div><h2 id="ai-title">Uso de IA confirmado</h2><p>Casos com evidência publicada</p></div>
         </div>
         <div class="trend-content" data-series="ai"></div>
       </section>
     </div>
+    <section id="mythos-fable-panel" class="panel trend-notes milestone-panel" aria-labelledby="milestone-title">
+      <div class="milestone-head">
+        <div>
+          <h2 id="milestone-title">Linha do tempo · Marcos da Era da IA (2026)</h2>
+          <p>Compara a média mensal de incidentes gerais e de operações com IA confirmada antes e depois do <strong>Claude Mythos Preview (07/04/2026)</strong>, do <strong>Claude Fable 5 (09/06/2026)</strong> e do <strong>Kimi K3 Open-Weights 2,8T (27/07/2026)</strong> — seguido em novembro pelo <strong>Kimi K3.1 Pro (04/11/2026)</strong> e <strong>Mythos/Fable 5.2 (09/11/2026)</strong>.</p>
+        </div>
+      </div>
+      <div id="milestone-cards" class="milestone-grid milestone-grid-4" aria-live="polite"></div>
+      <p class="trend-coverage">Nota metodológica: a comparação mede médias mensais por data de ocorrência em cada janela fechada. O Kimi K3 marcou o primeiro modelo de fronteira open-weights (2,8 trilhões de parâmetros) executável localmente sem filtros de API; no Kimi K3.1 Pro (nov/2026), a própria Moonshot AI aplicou redução deliberada de dados ofensivos (cyber-throttling: 90,5% → 81,0%). Coincidência temporal não estabelece causalidade exclusiva de um único modelo.</p>
+    </section>
+    <section id="trend-latest" class="panel trend-notes" aria-labelledby="trend-latest-title" hidden>
+      <h2 id="trend-latest-title"></h2>
+      <dl class="latest-stats">
+        <div><dt>Casos únicos</dt><dd id="trend-latest-total"></dd></div>
+        <div><dt>Uso de IA confirmado</dt><dd id="trend-latest-ai"></dd></div>
+        <div><dt>Em mais de uma base</dt><dd id="trend-latest-linked"></dd></div>
+      </dl>
+      <p id="trend-latest-note"></p>
+    </section>
+    <section class="panel trend-notes" aria-labelledby="annual-title">
+      <h2 id="annual-title">Variação de 2023 a 2026</h2>
+      <p id="annual-period"></p>
+      <div class="trend-table-wrap">
+        <table class="trend-table annual-table">
+          <thead><tr><th scope="col">Ano</th><th scope="col">Casos únicos</th><th scope="col">Ante ano anterior</th><th scope="col">Ante 2023</th><th scope="col">IA confirmada</th><th scope="col">Ante ano anterior</th><th scope="col">Ante 2023</th></tr></thead>
+          <tbody id="annual-table"></tbody>
+        </table>
+      </div>
+    </section>
+    <section class="panel trend-notes" aria-labelledby="source-trend-title">
+      <h2 id="source-trend-title">Fontes nos casos consolidados</h2>
+      <p>A tabela mostra quantos casos foram referenciados por cada base. Um caso pode aparecer em várias linhas e entra uma vez no total.</p>
+      <div class="trend-table-wrap">
+        <table class="trend-table annual-table">
+          <thead id="source-trend-head"></thead>
+          <tbody id="source-trend-table"></tbody>
+        </table>
+      </div>
+    </section>
     <section class="panel trend-notes" aria-labelledby="reading-title">
       <h2 id="reading-title">Como interpretar a comparação</h2>
-      <p>São duas bases independentes, com critérios e cobertura próprios. As diferenças medem a evolução dos registros publicados. Estimar o efeito do lançamento do ChatGPT exigiria um estudo separado.</p>
-      <p>A Universidade de Maryland ampliou a coleta em janeiro de 2025 com o GDELT. A opção de método original usa os registros marcados com <code>original_method</code>. A série conta cada evento no mês de ocorrência informado.</p>
-      <p>O catálogo de IA conta casos e campanhas no mês informado pela fonte, com o grau <strong>Confirmed</strong>. O catálogo começa em janeiro de 2023 e a cobertura das duas bases termina em datas diferentes.</p>
+      <p>O cruzamento compara referências, organização, data e país quando disponível. A série usa o mês do evento documentado. Registros sem data de ocorrência podem complementar uma ficha quando o vínculo é identificado. Manchetes e telemetria ficam fora da série.</p>
+      <p>A opção de bases com histórico desde 2023 usa Washington, Have I Been Pwned, AI Hacking Incidents, CISA KEV e o método original de Maryland. A cobertura completa inclui os acervos com início posterior (Observatório Europeu, Breach Census, RansomLook) e a coleta ampliada de Maryland desde janeiro de 2025.</p>
+      <p>Para IA, entram casos editoriais confirmados e registros do catálogo com evidência primária e papel técnico identificado. O ChatGPT foi lançado em 30 de novembro de 2022.</p>
       <div class="trend-sources">
         <a href="https://openai.com/index/chatgpt/" target="_blank" rel="noopener noreferrer">Lançamento do ChatGPT</a>
+        <a href="https://huggingface.co/moonshotai/Kimi-K3" target="_blank" rel="noopener noreferrer">Kimi K3 · Hugging Face</a>
         <a href="https://dgi.umd.edu/research-impact/publications/cyber-events-database-home" target="_blank" rel="noopener noreferrer">Dados de Maryland</a>
+        <a href="https://eurepoc.eu/" target="_blank" rel="noopener noreferrer">EuRepoC</a>
         <a href="https://hackingincidents.ai/method/" target="_blank" rel="noopener noreferrer">Critérios do catálogo de IA</a>
+        <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" target="_blank" rel="noopener noreferrer">CISA KEV</a>
+        <a href="https://www.ransomlook.io/recent" target="_blank" rel="noopener noreferrer">RansomLook</a>
+        <a href="https://catalog.data.gov/dataset/data-breach-notifications-affecting-washington-residents" target="_blank" rel="noopener noreferrer">Regulador de Washington</a>
+        <a href="https://haveibeenpwned.com/API/v3#AllBreaches" target="_blank" rel="noopener noreferrer">Have I Been Pwned</a>
+        <a href="https://lab.globaltradealert.org/cyber-incidents/setup" target="_blank" rel="noopener noreferrer">Observatório Europeu</a>
+        <a href="/projeto">Fontes e atualização</a>
       </div>
     </section>
     <details class="panel trend-details">
       <summary>Ver números mês a mês</summary>
       <div class="trend-table-wrap">
         <table class="trend-table">
-          <thead><tr><th scope="col">Mês</th><th scope="col">Maryland</th><th scope="col">Método original</th><th scope="col">Uso de IA confirmado</th></tr></thead>
+          <thead><tr><th scope="col">Mês</th><th scope="col">Casos únicos</th><th scope="col">Em mais de uma base</th><th scope="col">Uso de IA confirmado</th></tr></thead>
           <tbody id="trend-table"></tbody>
         </table>
       </div>
     </details>
+    <footer class="footer">
+      <div class="footer-meta">
+        <span>Crusader: Kingdom of Cyber · Séries históricas consolidadas</span>
+        <span class="footer-credit">By PO Consultant <a href="https://www.linkedin.com/in/pedrohmaiaoliv" target="_blank" rel="noopener noreferrer">@pedrohmaiaoliv</a> on <a href="https://www.linkedin.com/in/pedrohmaiaoliv" target="_blank" rel="noopener noreferrer">LinkedIn</a> and <a href="https://github.com/pedrohmaiaoliv" target="_blank" rel="noopener noreferrer">GitHub</a> · Inspirado na ideia de <a href="https://www.linkedin.com/in/victorbneves/" target="_blank" rel="noopener noreferrer">@victorbneves</a></span>
+      </div>
+      <a class="footer-doc-link" href="/projeto">Documentação do Projeto (50 fontes) →</a>
+    </footer>
   </main>
 </body>
 </html>
