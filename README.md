@@ -59,8 +59,9 @@ npm start
 # 4. (Opcional) Atualizar snapshot local das 50 fontes
 npm run refresh
 
-# 5. Publicar na Cloudflare Workers (requer cf CLI autenticado)
-npm run deploy
+# 5. Publicar na Cloudflare Workers
+#    Automático: cada merge na main publica pelo Workers Builds (wrangler.jsonc).
+#    Manual: npm run build && npx wrangler deploy
 ```
 
 ---
