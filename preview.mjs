@@ -31,7 +31,10 @@ async function getCachedSnapshot() {
 
 const server = createServer(async (request, response) => {
   try {
-    const input = new Request("http://" + host + ":" + port + request.url, { method: request.method });
+    const forwarded = {};
+    // O /api/impact exige Sec-Fetch-Site; a prévia local repassa o que o navegador enviou.
+    if (request.headers["sec-fetch-site"]) forwarded["Sec-Fetch-Site"] = request.headers["sec-fetch-site"];
+    const input = new Request("http://" + host + ":" + port + request.url, { method: request.method, headers: forwarded });
     const reqUrl = new URL(input.url);
     const { pathname } = reqUrl;
     let result;
