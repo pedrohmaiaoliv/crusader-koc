@@ -231,7 +231,34 @@ export const severities = {
 const criticalSectorRegex = /\b(?:government|ministry|minist[ée]rio|federal|military|for[çc]a a[ée]rea|air force|defense|defesa|intelligence|intelig[êe]ncia|cia|fbi|odni|nsa|hospital|health|sa[úu]de|energy|energia|power|el[ée]tric|water|nuclear|airport|aeroporto|port|porto|bank|banco|central bank|treasury|tesouro|pix|payment|pagamento|critical infrastructure|infraestrutura cr[íi]tica|telecom|police|pol[íi]cia|parliament|senado|court|tribunal|commission|comiss[ãa]o|rail|ferrovi|aviation|avia[çc][ãa]o)\b/i;
 const massiveScaleRegex = /\b(?:\d+\s*(?:milh[õo]es|million|milh[ãa]o|billion|bilh[õo]es)|(?:[1-9]\d{2,}[.,]\d{3}|[1-9]\d{5,})\s*(?:clientes|pessoas|registros|records|users|endere[çc]os|trabalhadores|residentes|reposit[óo]rios|repositories))\b/i;
 const mediumScaleRegex = /\b(?:[1-9]\d[.,]\d{3}|[1-9]\d{4})\s*(?:clientes|pessoas|registros|records|users|endere[çc]os|residentes)\b/i;
-const brazilMentionRegex = /\b(?:brasil(?:eir[oa]s?)?|brazil(?:ian)?|pix|gov\.br|anatel|banco central do brasil|tesouro nacional|caixa vida|caixa seguridade|porto de santos|defesa civil|petrobras|correios|receita federal|serpro|dataprev|capes|bc sa[úu]de|mercado bitcoin|s[ãa]o paulo|rio de janeiro|bras[íi]lia|conecte sus|minist[ée]rio da sa[úu]de|anpd)\b|\.br\b/i;
+// Termos que identificam o Brasil: país, órgãos, empresas, cidades e estados.
+// Mantenha em sincronia com BRAZIL_TERMS em worker.mjs (há um teste que confere).
+export const BRAZIL_TERMS = [
+  "brasil(?:eir[oa]s?)?", "brazil(?:ian)?", "pix", "gov\\.br", "anatel", "anpd", "lgpd",
+  "banco central do brasil", "bcb", "bc sa[úu]de", "tesouro nacional", "receita federal", "pol[íi]cia federal",
+  "minist[ée]rio p[úu]blico", "governo federal", "prefeitura(?:s)?", "detran", "sefaz", "inss", "datasus",
+  "conecte sus", "minist[ée]rio da sa[úu]de", "serpro", "dataprev", "capes", "correios", "petrobras",
+  "caixa econ[ôo]mica", "caixa vida", "caixa seguridade", "banco do brasil", "ita[úu] unibanco", "bradesco",
+  "nubank", "serasa", "unimed", "hapvida", "prevent senior", "estapar", "hospital (?:israelita )?albert einstein",
+  "lojas renner", "magalu", "magazine luiza", "lojas americanas", "mercado bitcoin", "mercado livre",
+  "porto de santos", "defesa civil", "cpf", "cnpj", "stf", "stj", "tribunal superior eleitoral",
+  "tj(?:ac|al|ap|am|ba|ce|df|es|go|ma|mt|ms|mg|pa|pb|pr|pe|pi|rj|rn|rs|ro|rr|sc|sp|se|to)",
+  "s[ãa]o paulo", "rio de janeiro", "bras[íi]lia", "recife", "pernambuco", "curitiba", "belo horizonte",
+  "minas gerais", "porto alegre", "rio grande do sul", "santa catarina", "florian[óo]polis", "fortaleza",
+  "cear[áa]", "manaus", "bahia", "goi[áa]s", "goi[âa]nia", "campinas", "guarulhos", "niter[óo]i", "macei[óo]",
+  "jo[ãa]o pessoa", "teresina", "cuiab[áa]"
+];
+// Fronteira de palavra que entende acentos (\b do JavaScript não entende "goiás" ou "itaú").
+export const brazilTermsRegex = new RegExp(`(?<![\\p{L}\\p{N}])(?:${BRAZIL_TERMS.join("|")})(?![\\p{L}\\p{N}])`, "iu");
+const brazilDomainRegex = /\.br\b/i;
+const brazilMentionTest = text => brazilTermsRegex.test(text) || brazilDomainRegex.test(text);
+
+// Evita que o Excel ou o Planilhas executem como fórmula um texto que veio de fonte externa
+// (títulos de sites de ransomware, manchetes). Ver OWASP "CSV Injection".
+export function neutralizeSpreadsheetFormula(value) {
+  const text = String(value ?? "");
+  return /^[=+\-@\t\r]/.test(text) ? "'" + text : text;
+}
 
 export function verificationStatus(item) {
   if (item.collection === "news") {
@@ -250,9 +277,20 @@ export function isBrazilIncident(item) {
   if (targets.includes("BR") || item.country === "BR") return true;
   if (targets.length && !targets.includes("BR")) return false;
   if (item.collection === "news") {
-    return brazilMentionRegex.test(item.title || "");
+    return brazilMentionTest(item.title || "");
   }
-  return brazilMentionRegex.test((item.title || "") + " " + (item.description || "") + " " + (item.org || ""));
+  return brazilMentionTest((item.title || "") + " " + (item.description || "") + " " + (item.org || ""));
+}
+
+// Escolhe os dois casos do banner "Alerta Brasil" a partir de uma lista já ordenada do mais novo
+// para o mais antigo: o caso mais recente de qualquer tipo e o confirmado mais recente.
+// Se o mais recente já for confirmado, a segunda vaga vai para o próximo caso mais novo.
+export function pickBrazilHighlights(itemsNewestFirst) {
+  const [newest] = itemsNewestFirst;
+  if (!newest) return [];
+  const newestConfirmed = itemsNewestFirst.find(item => verificationStatus(item).code === "confirmado");
+  const second = newestConfirmed && newestConfirmed !== newest ? newestConfirmed : itemsNewestFirst[1];
+  return second ? [newest, second] : [newest];
 }
 
 export function classifySeverity(item) {

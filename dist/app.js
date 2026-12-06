@@ -1,7 +1,8 @@
 import {
   affectedPlaces, classifySeverity, collections, compact, countryMatches, dayKey, dayMs,
   estimateImpact, geoLabels, isBrazilIncident, isExtendedGeo, linkKey, livePaths, mappedPlaces,
-  mergeRecords, normalize, parseArchivePayload, parseRecords, severities, usesAI, verificationStatus
+  mergeRecords, neutralizeSpreadsheetFormula, normalize, parseArchivePayload, parseRecords, pickBrazilHighlights,
+  severities, usesAI, verificationStatus
 } from "./incidentes.js";
 
 const byId = id => document.getElementById(id);
@@ -418,19 +419,14 @@ function hydrateStateFromUrl() {
 
 const impactCache = new Map();
 
-async function fetchAIImpact(item, routeLabel = "") {
-  const cacheKey = routeLabel ? `${item.id}|${routeLabel}` : item.id;
+async function fetchAIImpact(item, route = null) {
+  // O servidor busca título e descrição pelo ID; aqui só vai a identificação do caso.
+  const routeCode = route?.origin && route?.target ? `${route.origin}-${route.target}` : "";
+  const cacheKey = routeCode ? `${item.id}|${routeCode}` : item.id;
   if (impactCache.has(cacheKey)) return impactCache.get(cacheKey);
-  const sev = item.severity || classifySeverity(item);
-  const params = new URLSearchParams({
-    id: item.id,
-    title: item.title || "",
-    desc: `${item.description || ""} ${item.attribution || ""}`.trim().slice(0, 380),
-    type: typeInfo(item.type)[0],
-    severity: severities[sev.level]?.label || "Médio",
-    country: targetLabel(item)
-  });
-  if (routeLabel) params.set("route", routeLabel);
+  const params = new URLSearchParams({ id: item.id });
+  if (item.collection === "news" && item.url) params.set("url", item.url);
+  if (routeCode) params.set("route", routeCode);
   try {
     const res = await fetch("./api/impact?" + params.toString());
     if (!res.ok) return null;
@@ -637,7 +633,7 @@ function exportActive(format) {
     downloadFile(`crusader-kingdom-of-ciber-${stamp}.json`, JSON.stringify(payload, null, 2), "application/json;charset=utf-8");
     return;
   }
-  const escapeCsv = val => `"${String(val ?? "").replace(/"/g, '""')}"`;
+  const escapeCsv = val => `"${neutralizeSpreadsheetFormula(val).replace(/"/g, '""')}"`;
   const header = ["ID", "Divulgação", "Ocorrência", "Criticidade", "Critério", "Tipo", "Status", "Título", "Países", "Vínculo Geográfico", "IA", "Origem Atribuída", "Fonte", "Bases", "URL"];
   const lines = [header.map(escapeCsv).join(",")];
   for (const item of list) {
@@ -1481,7 +1477,7 @@ function renderRouteSpotlight(pair) {
     }
     const aiBox = create("p", "route-ai-explain", `Possível impacto: ${estimateImpact(item)}`);
     card.append(aiBox);
-    fetchAIImpact(item, routeTitle).then(aiData => {
+    fetchAIImpact(item, { origin: pair.origin, target: pair.target }).then(aiData => {
       if (aiData?.impact && panel.contains(aiBox)) {
         aiBox.textContent = "✦ Análise do ataque direcionado (IA Cloudflare): " + aiData.impact;
         aiBox.classList.add("route-ai-ready");
@@ -1994,14 +1990,11 @@ function renderBrazilAlert() {
   const now = Date.now();
   const recentWindow = 30 * dayMs;
   const urgentWindow = 72 * 60 * 60 * 1000;
+  // Mais recentes primeiro. Antes, os confirmados vinham sempre na frente e ocupavam as duas
+  // vagas por até 30 dias, escondendo reivindicações e notícias novas.
   const brItems = incidentData
     .filter(item => item.measured && (now - +item.measured) <= recentWindow && (now - +item.measured) >= -dayMs && isBrazilIncident(item))
-    .sort((a, b) => {
-      const aConf = verificationStatus(a).code === "confirmado" ? 1 : 0;
-      const bConf = verificationStatus(b).code === "confirmado" ? 1 : 0;
-      if (aConf !== bConf) return bConf - aConf;
-      return b.measured - a.measured;
-    });
+    .sort((a, b) => b.measured - a.measured);
 
   updateNotifyButton();
   if (!brItems.length) {
@@ -2010,16 +2003,26 @@ function renderBrazilAlert() {
   }
   banner.hidden = false;
   const urgent = brItems.filter(item => (now - +item.measured) <= urgentWindow);
-  const confirmedCount = brItems.filter(item => verificationStatus(item).code === "confirmado").length;
+  const byStatus = code => brItems.filter(item => verificationStatus(item).code === code).length;
+  const confirmedCount = byStatus("confirmado");
+  const claimedCount = byStatus("reivindicado");
+  const triageCount = byStatus("triagem");
   banner.dataset.urgent = String(urgent.length > 0);
   byId("brazil-alert-title").textContent = urgent.length
-    ? `ALERTA BRASIL · ${counterFormat.format(urgent.length)} nas últimas 72h`
+    ? `ALERTA BRASIL · ${counterFormat.format(urgent.length)} ${urgent.length === 1 ? "caso" : "casos"} nas últimas 72h`
     : `MONITORAMENTO BRASIL · ${counterFormat.format(brItems.length)} nos últimos 30 dias`;
-  byId("brazil-alert-summary").textContent = `${counterFormat.format(confirmedCount)} ${confirmedCount === 1 ? "confirmado" : "confirmados"} · clique no caso para ver evidências e impacto`;
+  const parts = [
+    confirmedCount && `${counterFormat.format(confirmedCount)} ${confirmedCount === 1 ? "confirmado" : "confirmados"}`,
+    claimedCount && `${counterFormat.format(claimedCount)} ${claimedCount === 1 ? "reivindicação" : "reivindicações"}`,
+    triageCount && `${counterFormat.format(triageCount)} em triagem`
+  ].filter(Boolean);
+  byId("brazil-alert-summary").textContent = `30 dias: ${parts.join(" · ")} · clique no caso para ver evidências e impacto`;
+
+  const shown = pickBrazilHighlights(brItems);
 
   const latestBox = byId("brazil-alert-latest");
   latestBox.replaceChildren();
-  for (const item of brItems.slice(0, 2)) {
+  for (const item of shown) {
     const sev = item.severity || classifySeverity(item);
     const ver = verificationStatus(item);
     const btn = create("button", "brazil-alert-item brazil-alert-compact");

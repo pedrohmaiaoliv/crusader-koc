@@ -24,7 +24,10 @@ O **Crusader: Kingdom of Cyber** reúne incidentes cibernéticos de divulgação
 Alinhado a boas práticas de transparência (ISO/IEC 42001):
 
 - **O que a IA NÃO faz:** contagens, países, rotas atribuídas, marcação de *"IA confirmada"*, criticidade e o Relatório Executivo são **100% determinísticos** a partir das fontes primárias.
-- **O que a IA faz (apoio auxiliar sob demanda):** o modelo `@cf/meta/llama-3.1-8b-instruct-fast` (Cloudflare Workers AI) é chamado apenas sob demanda ao abrir uma ficha ou rota direcionada para sintetizar um resumo curto de *possível impacto* (`temperature: 0.2`, cache de 24h, proteção anti-prompt-injection e rate limit por IP).
+- **Limite das regras automáticas:** nas notícias, país e criticidade vêm de regras de palavra-chave aplicadas à manchete. São determinísticas e testadas (`test/`), mas podem errar; por isso as notícias aparecem como *"Em triagem"*.
+- **O que a IA faz (apoio auxiliar sob demanda):** o modelo `@cf/meta/llama-3.1-8b-instruct-fast` (Cloudflare Workers AI) é chamado apenas sob demanda ao abrir uma ficha ou rota direcionada para sintetizar um resumo curto de *possível impacto* (`temperature: 0.2`, cache de 24h por incidente).
+- **Como o `/api/impact` se protege:** o navegador envia só o ID do incidente; título e descrição são buscados no servidor, então ninguém consegue mandar texto livre para a IA. Pedidos sem `Sec-Fetch-Site` (scripts, `curl`) são recusados, e há limite de pedidos por IP.
+  - Para o limite valer em todas as instâncias da Cloudflare, crie no Worker um binding de *Rate Limiting* chamado `IMPACT_LIMITER` (sugestão: 10 pedidos a cada 60 s). Sem o binding, o Worker usa um limite local por instância.
 
 ---
 
