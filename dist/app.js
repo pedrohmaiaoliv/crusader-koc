@@ -1738,6 +1738,8 @@ function renderNews() {
 }
 
 /* ==================== DATA LOADING & SOURCE STRIP ==================== */
+let newsRetry = 0;
+
 async function syncNews() {
   try {
     const [newsRes, catalogRes] = await Promise.allSettled([
@@ -1754,15 +1756,23 @@ async function syncNews() {
     newsAsRecords = state.news.map(newsItemToRecord);
     const activeFeeds = state.feedStatuses.filter(feed => feed.available).length;
     const lastRead = checkedAt ? dateFormat.format(new Date(checkedAt)) : "";
+    newsRetry = 0;
+    const hasNews = state.news.length > 0;
     byId("sync-label").textContent = local
       ? `Coleta local · ${lastRead} · ${activeFeeds}/${state.feedStatuses.length} feeds`
-      : activeFeeds ? `${activeFeeds}/${state.feedStatuses.length} feeds ativos` : "Feeds indisponíveis";
-    byId("sync-label").parentElement.dataset.live = String(activeFeeds > 0);
+      : activeFeeds ? `${activeFeeds}/${state.feedStatuses.length} feeds ativos`
+      : hasNews ? `Notícias · ${lastRead}` : "Feeds indisponíveis";
+    byId("sync-label").parentElement.dataset.live = String(activeFeeds > 0 || hasNews);
     if (state.includeNews) scheduleRebuild();
     else render();
     if (byId("news-dialog").open) renderNews();
   } catch {
-    byId("sync-label").textContent = "Base editorial";
+    byId("sync-label").textContent = state.news.length ? "Notícias da última leitura" : "Base editorial";
+    // Uma falha passageira não deve deixar o site parado até o próximo ciclo de 5 minutos.
+    if (newsRetry < 3) {
+      newsRetry += 1;
+      setTimeout(syncNews, 15000 * newsRetry);
+    }
     byId("sync-label").parentElement.dataset.live = "false";
   }
 }

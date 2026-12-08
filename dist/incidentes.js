@@ -248,8 +248,9 @@ export const BRAZIL_TERMS = [
   "cear[áa]", "manaus", "bahia", "goi[áa]s", "goi[âa]nia", "campinas", "guarulhos", "niter[óo]i", "macei[óo]",
   "jo[ãa]o pessoa", "teresina", "cuiab[áa]"
 ];
-// Fronteira de palavra que entende acentos (\b do JavaScript não entende "goiás" ou "itaú").
-export const brazilTermsRegex = new RegExp(`(?<![\\p{L}\\p{N}])(?:${BRAZIL_TERMS.join("|")})(?![\\p{L}\\p{N}])`, "iu");
+// Sem a flag "u", que deixava a busca muito mais lenta; acentos latinos ficam em \u00C0-\u024F.
+const WORD_CHAR = "[0-9A-Za-z_\\u00C0-\\u024F]";
+export const brazilTermsRegex = new RegExp(`(?<!${WORD_CHAR})(?:${BRAZIL_TERMS.join("|")})(?!${WORD_CHAR})`, "i");
 const brazilDomainRegex = /\.br\b/i;
 const brazilMentionTest = text => brazilTermsRegex.test(text) || brazilDomainRegex.test(text);
 
