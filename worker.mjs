@@ -89,8 +89,10 @@ const BRAZIL_TERMS = [
   "cear[áa]", "manaus", "bahia", "goi[áa]s", "goi[âa]nia", "campinas", "guarulhos", "niter[óo]i", "macei[óo]",
   "jo[ãa]o pessoa", "teresina", "cuiab[áa]"
 ];
-// Fronteira de palavra que entende acentos (\b do JavaScript não entende "goiás" ou "itaú").
-const brazilTermsRegex = new RegExp(`(?<![\\p{L}\\p{N}])(?:${BRAZIL_TERMS.join("|")})(?![\\p{L}\\p{N}])`, "iu");
+// Fronteira de palavra que entende acentos, sem a flag "u" (que deixava a busca ~50x mais lenta).
+// Letras latinas com acento ficam em \u00C0-\u024F; os demais alfabetos não precisam de fronteira.
+const WORD_CHAR = "[0-9A-Za-z_\\u00C0-\\u024F]";
+const brazilTermsRegex = new RegExp(`(?<!${WORD_CHAR})(?:${BRAZIL_TERMS.join("|")})(?!${WORD_CHAR})`, "i");
 export { BRAZIL_TERMS };
 
 const countryPatterns = [
@@ -178,11 +180,18 @@ const notACountryPhrases = /\b(?:latin america(?:n)?|south america(?:n)?|north a
 
 // O \b do JavaScript só conhece letras sem acento: "Canadá" e "Irã" no fim da frase não casavam.
 // Aqui cada padrão ganha uma fronteira de palavra que entende acentos.
-const UNICODE_BOUNDARY = "(?:(?<=[\\p{L}\\p{N}_])(?![\\p{L}\\p{N}_])|(?<![\\p{L}\\p{N}_])(?=[\\p{L}\\p{N}_]))";
-const countryMatchers = countryPatterns.map(([code, regex]) => [
-  code,
-  new RegExp(regex.source.replaceAll("\\b", UNICODE_BOUNDARY), (regex.flags.replace("u", "") + "gu"))
-]);
+// O \\b do JavaScript só conhece letras sem acento: "Canadá" e "Irã" no fim da frase não casavam.
+// Cada padrão ganha uma fronteira que entende acentos e um pré-filtro barato: a versão completa
+// só roda quando o pré-filtro já encontrou o termo, o que mantém a coleta dentro do limite de CPU.
+const ACCENT_BOUNDARY = `(?:(?<=${WORD_CHAR})(?!${WORD_CHAR})|(?<!${WORD_CHAR})(?=${WORD_CHAR}))`;
+const countryMatchers = countryPatterns.map(([code, regex]) => {
+  const source = regex === brazilTermsRegex ? `\\b(?:${BRAZIL_TERMS.join("|")})\\b` : regex.source;
+  return {
+    code,
+    quick: new RegExp(source.replaceAll("\\b", ""), "i"),
+    full: new RegExp(source.replaceAll("\\b", ACCENT_BOUNDARY), "gi")
+  };
+});
 
 // "Russian hackers", "hackers russos", "Chinese APT": o país citado é o do atacante, não o afetado.
 const actorAfter = /^[\s-]*(?:(?:state[- ])?(?:sponsored|backed|linked|aligned|speaking|nexus|based)[\s-]+)?(?:hackers?|hacking (?:group|crew)|threat actors?|actors?|apts?|spies|operatives|cyber ?criminals?|ransomware (?:gang|group)s?|gangs?|groups?|operators?|espionage)\b/i;
@@ -192,10 +201,11 @@ export function extractCountries(text, limit = 6) {
   if (!text) return [];
   const clean = String(text).replace(notACountryPhrases, match => " ".repeat(match.length));
   const found = [];
-  for (const [code, regex] of countryMatchers) {
-    regex.lastIndex = 0;
+  for (const { code, quick, full } of countryMatchers) {
+    if (!quick.test(clean)) continue;
+    full.lastIndex = 0;
     let best = null;
-    for (const match of clean.matchAll(regex)) {
+    for (const match of clean.matchAll(full)) {
       const after = clean.slice(match.index + match[0].length, match.index + match[0].length + 40);
       const before = clean.slice(Math.max(0, match.index - 30), match.index);
       const asActor = actorAfter.test(after) || actorBefore.test(before);
@@ -762,6 +772,20 @@ async function requestFeed(name,url,general,sourceCountry) {
   }
 }
 
+// Notícias: o agendamento (a cada 15 min) coleta os feeds e grava no KV. Os pedidos dos visitantes
+// leem o cache do data center ou o KV e nunca coletam na hora: a coleta dos 43 feeds leva até 25 s
+// e pode estourar o limite de CPU da Cloudflare, o que fazia o site cair para "Base editorial".
+const NEWS_STALE_MS = 45 * 60 * 1000;
+
+function newsResponse(body, cache, key, ctx) {
+  const healthy = (body.statuses || []).some(feed => feed.available);
+  const response = Response.json(body, {
+    headers: { "Cache-Control": "public, max-age=" + (healthy ? "300, stale-while-revalidate=1800" : "45") }
+  });
+  if (cache && ctx) ctx.waitUntil(cache.put(key, response.clone()).catch(() => {}));
+  return response;
+}
+
 async function readNews(request,env,ctx,bypassCache=false) {
   const cache=globalThis.caches?.default;
   const key=new Request(new URL("/api/news",request.url));
@@ -772,6 +796,19 @@ async function readNews(request,env,ctx,bypassCache=false) {
     } catch {}
   }
   const archived = await readKvJson(env, "history:news");
+  if (!bypassCache) {
+    if (Array.isArray(archived?.news) && archived.news.length) {
+      const age = Date.now() - Date.parse(archived.updatedAt || "");
+      // Se o agendamento parou por mais de 45 min, atualiza em segundo plano sem segurar o visitante.
+      if (!(age < NEWS_STALE_MS) && ctx?.waitUntil) ctx.waitUntil(readNews(request, env, ctx, true).catch(() => {}));
+      return newsResponse({
+        news: archived.news,
+        statuses: Array.isArray(archived.statuses) ? archived.statuses : [],
+        persisted: true,
+        checkedAt: archived.updatedAt || null
+      }, cache, key, ctx);
+    }
+  }
   const prevNews = Array.isArray(archived?.news) ? archived.news : [];
   const results=[];
   for (let offset=0;offset<feeds.length;offset+=6) {
@@ -783,14 +820,15 @@ async function readNews(request,env,ctx,bypassCache=false) {
   const news=[...unique.values()].sort((a,b)=>String(b.when || "").localeCompare(String(a.when || ""))).slice(0, 2500);
   const statuses=results.map(({name,available,news,error})=>({name,available,count:news.length,error}));
   const checkedAt = new Date().toISOString();
-  const prevSig = prevNews.length ? `${prevNews.length}:${prevNews[0]?.url || ""}:${prevNews.at(-1)?.url || ""}` : "0";
-  const nextSig = news.length ? `${news.length}:${news[0]?.url || ""}:${news.at(-1)?.url || ""}` : "0";
-  writeKvIfChanged(env, ctx, "history:news", prevSig, nextSig, { news, updatedAt: checkedAt });
-  const response=Response.json({news,statuses,persisted:Boolean(env?.HISTORY_KV),checkedAt},{
-    headers:{"Cache-Control":"public, max-age="+(statuses.some(feed=>feed.available) ? "300, stale-while-revalidate=1800" : "45")}
-  });
-  if (cache && ctx) ctx.waitUntil(cache.put(key,response.clone()).catch(()=>{}));
-  return response;
+  // A assinatura inclui a hora e a saúde dos feeds: o KV é regravado quando chegam notícias novas,
+  // quando um feed cai ou volta, e pelo menos uma vez por hora (para "checkedAt" não envelhecer).
+  const health = list => (list || []).map(feed => feed?.available ? "1" : "0").join("");
+  const sig = (list, feedStatuses, at) => (list.length ? `${list.length}:${list[0]?.url || ""}:${list.at(-1)?.url || ""}` : "0")
+    + "|" + health(feedStatuses) + "|" + String(at || "").slice(0, 13);
+  const prevSig = sig(prevNews, archived?.statuses, archived?.updatedAt);
+  const nextSig = sig(news, statuses, checkedAt);
+  writeKvIfChanged(env, ctx, "history:news", prevSig, nextSig, { news, statuses, updatedAt: checkedAt });
+  return newsResponse({ news, statuses, persisted: Boolean(env?.HISTORY_KV), checkedAt }, cache, key, ctx);
 }
 
 async function getUpdateStatus(request,env,ctx) {

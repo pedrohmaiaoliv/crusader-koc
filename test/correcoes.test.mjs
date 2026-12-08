@@ -146,3 +146,66 @@ test("Impacto: rota com origem diferente da atribuída é recusada", async () =>
   assert.equal(response.status, 400);
   assert.equal(env.calls.length, 0);
 });
+
+// ---------- /api/news: visitantes leem o KV; só o agendamento coleta ----------
+
+function memoryKv(initial = {}) {
+  const store = new Map(Object.entries(initial).map(([k, v]) => [k, JSON.stringify(v)]));
+  return {
+    store,
+    async get(key, type) { const v = store.get(key); return v == null ? null : (type === "json" ? JSON.parse(v) : v); },
+    async put(key, value) { store.set(key, value); }
+  };
+}
+
+function trackFeedFetches() {
+  const original = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (input) => {
+    calls.push(String(input?.url || input));
+    return new Response("<rss><channel></channel></rss>", { headers: { "content-type": "application/rss+xml" } });
+  };
+  return { calls, restore: () => { globalThis.fetch = original; } };
+}
+
+test("Notícias: com KV preenchido, o visitante não dispara a coleta dos feeds", async () => {
+  const fresh = new Date().toISOString();
+  const env = { HISTORY_KV: memoryKv({ "history:news": {
+    news: [{ title: "Prevent Senior sofre ataque hacker, dados vazam", url: "https://ex.br/1", when: fresh, source: "CISO Advisor · Brasil" }],
+    statuses: [{ name: "CISO Advisor · Brasil", available: true, count: 1, error: null }],
+    updatedAt: fresh
+  } }) };
+  const feeds = trackFeedFetches();
+  const waits = [];
+  try {
+    const response = await worker.fetch(new Request("https://crusader.test/api/news"), env, { waitUntil: p => waits.push(p) });
+    const body = await response.json();
+    assert.equal(body.news.length, 1);
+    assert.equal(body.statuses[0].available, true);
+    assert.equal(feeds.calls.length, 0);
+  } finally { await Promise.allSettled(waits); feeds.restore(); }
+});
+
+test("Notícias: o agendamento coleta e grava notícias e saúde dos feeds no KV", async () => {
+  const env = { HISTORY_KV: memoryKv() };
+  const feeds = trackFeedFetches();
+  const waits = [];
+  try {
+    await worker.scheduled({ cron: "2,17,32,47 * * * *" }, env, { waitUntil: p => waits.push(p) });
+    await Promise.allSettled(waits);
+    assert.ok(feeds.calls.length > 10, "deveria buscar os feeds");
+    const saved = JSON.parse(env.HISTORY_KV.store.get("history:news"));
+    assert.ok(Array.isArray(saved.statuses) && saved.statuses.length > 10);
+    assert.ok(saved.updatedAt);
+  } finally { feeds.restore(); }
+});
+
+test("País: a detecção continua rápida (limite de CPU da Cloudflare)", () => {
+  const titles = Array.from({ length: 900 }, (_, i) =>
+    ["Prevent Senior sofre ataque hacker", "Iran-Linked Hackers Target U.S. and U.K. Water Systems",
+     "Woolworths Cyber-Attack Exposes 14 Million Australians", "공소청 복지망 침해로 정보 유출"][i % 4] + " " + i);
+  titles.forEach(t => extractCountries(t));
+  const start = performance.now();
+  titles.forEach(t => extractCountries(t));
+  assert.ok(performance.now() - start < 120, "900 manchetes devem levar bem menos de 120 ms");
+});
